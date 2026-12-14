@@ -235,6 +235,18 @@ export const NIGHTS = [
   },
 ];
 
+// One visual identity per gang: alley stone, board frame, roofs and walls
+// all shift night to night, so the 7 maps never read as one map re-skinned.
+export const NIGHT_PALETTES = [
+  { alleyA: '#24365e', alleyB: '#1e2f52', frame: '#0b1730', roofs: ['#b45309','#9a3412','#7c2d12','#a16207','#854d0e'], walls: ['#fde68a','#fef3c7','#fcd34d','#fde2b8','#f5d0a9'] }, // Melati indigo
+  { alleyA: '#134e4a', alleyB: '#0f3d3a', frame: '#06231f', roofs: ['#0f766e','#115e59','#134e4a','#0d9488','#155e4b'], walls: ['#ccfbf1','#a7f3d0','#fef3c7','#d1fae5','#ecfccb'] }, // Kenanga teal
+  { alleyA: '#4a1d2e', alleyB: '#3b1624', frame: '#200a14', roofs: ['#991b1b','#7f1d1d','#b91c1c','#881337','#9f1239'], walls: ['#fecdd3','#fde68a','#ffe4e6','#fef3c7','#fbcfe8'] }, // Buntu maroon
+  { alleyA: '#1e3a5f', alleyB: '#162c49', frame: '#0a1a30', roofs: ['#334155','#1e40af','#155e75','#0e7490','#1d4ed8'], walls: ['#dbeafe','#e0f2fe','#fef9c3','#bfdbfe','#cffafe'] }, // Cempaka rain slate
+  { alleyA: '#241433', alleyB: '#1a0e28', frame: '#0d0518', roofs: ['#4c1d95','#581c87','#3b0764','#6d28d9','#701a75'], walls: ['#e9d5ff','#f5d0fe','#ddd6fe','#fae8ff','#ede9fe'] }, // Flamboyan blackout violet
+  { alleyA: '#3b4470', alleyB: '#2e355c', frame: '#141a38', roofs: ['#64748b','#475569','#7c6aa8','#5b5f97','#8b7fb8'], walls: ['#f1f5f9','#e2e8f0','#fef9c3','#ede9fe','#f8fafc'] }, // Kamboja moon silver
+  { alleyA: '#4a3418', alleyB: '#3a2812', frame: '#241605', roofs: ['#b45309','#d97706','#92400e','#ea580c','#a16207'], walls: ['#fef3c7','#fde68a','#ffedd5','#fef9c3','#fde2b8'] }, // Kenari dawn amber
+];
+
 export const BLOCKED = new Set(['#']);
 
 // Night modifiers (nights 4-7): one named rule per night, applied in

@@ -83,3 +83,33 @@ export function applyEscape(state, thief) {
 }
 
 export { unitAt };
+
+// Enemy intent, read straight off the AI state — what each thief will do on
+// his turn, in one label. The HUD intent panel and the board pills both use
+// this, so the preview can never disagree with planThiefTurn.
+export function thiefIntent(state, thief) {
+  const panicAt = thief.trait === 'panicAt2' ? 2 : 1;
+  if (thief.immobilized > 0) return { label: 'NETTED', detail: 'cannot move', color: '#4ade80' };
+  if (thief.phase === 'flee') {
+    return thief.nerve <= panicAt
+      ? { label: 'PANIC \u2192 GAPURA', detail: 'bolting for the gate', color: '#f87171' }
+      : { label: 'FLEE \u2192 GAPURA', detail: 'running for the gate', color: '#fb923c' };
+  }
+  if (thief.phase === 'looting') return { label: 'LOOTING', detail: 'grabbing the ' + thief.lootName, color: '#facc15' };
+  if (thief.distractedTo) return { label: 'BAITED \u2192 BELL', detail: 'following the bike bell', color: '#7dd3fc' };
+  const target = state.targets[thief.target];
+  return { label: 'SNEAK \u2192 TARGET', detail: 'heading for ' + target.label, color: '#fbbf24' };
+}
+
+// The exact route a revealed thief will walk next turn (his move budget of
+// tiles), for the dashed intent path on the board.
+export function intentRoute(state, thief) {
+  if (thief.immobilized > 0) return [];
+  const budget = Math.max(1, thief.move - (thief.slow > 0 ? 2 : 0));
+  let goals;
+  if (thief.phase === 'flee' || thief.phase === 'looting') goals = gateTiles(state);
+  else if (thief.distractedTo) goals = adjacentTiles(state, thief.distractedTo.x, thief.distractedTo.y);
+  else { const t = state.targets[thief.target]; goals = adjacentTiles(state, t.x, t.y); }
+  const route = findRoute(state, thief, goals);
+  return route ? route.slice(0, budget) : [];
+}

@@ -1,12 +1,13 @@
 // Board renderer for Ronda Jam 3: kampung houses with roofs and lit windows,
 // laundry lines, puddles, lamps, the pos ronda and gapura gates — plus the
 // move / capture / ability overlays that must never hide the board.
-import { COLS, ROWS, TILE, BOARD_X, BOARD_Y, tileCenter } from './config.js';
+import { COLS, ROWS, TILE, BOARD_X, BOARD_Y, tileCenter, NIGHTS, NIGHT_PALETTES } from './config.js';
+import { thiefIntent, intentRoute } from './thiefAi.js';
 import { drawUnit, roundRect } from './unitArt.js';
 import { lampTiles, postTiles } from './state.js';
 
-const ROOFS = ['#b45309', '#9a3412', '#7c2d12', '#a16207', '#854d0e'];
-const WALLS = ['#fde68a', '#fef3c7', '#fcd34d', '#fde2b8', '#f5d0a9'];
+// Palette of the current gang (config NIGHT_PALETTES): set per drawBoard.
+let PAL = NIGHT_PALETTES[0];
 const HOUSE_LABELS = ['RT 05', 'KOS', 'SHOP', 'KOS', 'RT 05', 'SHOP', 'KOS', 'RT 05'];
 
 function hash(x, y) { return (x * 31 + y * 17 + x * y * 7) % 997; }
@@ -15,10 +16,10 @@ function drawHouse(ctx, state, x, y, t) {
   const px = BOARD_X + x * TILE, py = BOARD_Y + y * TILE;
   const h = hash(x, y);
   const target = state.targets.find((tg) => tg.x === x && tg.y === y);
-  ctx.fillStyle = WALLS[h % WALLS.length];
+  ctx.fillStyle = PAL.walls[h % PAL.walls.length];
   roundRect(ctx, px + 3, py + 12, TILE - 6, TILE - 15, 4); ctx.fill();
   // roof
-  ctx.fillStyle = ROOFS[h % ROOFS.length];
+  ctx.fillStyle = PAL.roofs[h % PAL.roofs.length];
   ctx.beginPath();
   ctx.moveTo(px + 1, py + 15); ctx.lineTo(px + TILE / 2, py + 2); ctx.lineTo(px + TILE - 1, py + 15);
   ctx.closePath(); ctx.fill();
@@ -50,7 +51,7 @@ function drawTerrainTile(ctx, state, x, y, t) {
   const ch = state.map[y][x];
   const px = BOARD_X + x * TILE, py = BOARD_Y + y * TILE;
   // alley stone
-  ctx.fillStyle = (x + y) % 2 ? '#24365e' : '#1e2f52';
+  ctx.fillStyle = (x + y) % 2 ? PAL.alleyA : PAL.alleyB;
   ctx.fillRect(px, py, TILE, TILE);
   ctx.strokeStyle = 'rgba(148,163,184,0.16)';
   ctx.lineWidth = 1;
@@ -189,12 +190,13 @@ function overlayTile(ctx, x, y, fill, stroke) {
 // view: {moveTiles:Map, attackTargets:[units], abilityTiles:[], hover, cursor, selected}
 export function drawBoard(ctx, game, view, t) {
   const state = game.state;
+  PAL = NIGHT_PALETTES[Math.max(0, NIGHTS.indexOf(state.def))] || NIGHT_PALETTES[0];
   ctx.save();
   if (state.shake > 0) {
     ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
   }
   // board frame
-  ctx.fillStyle = '#0b1730';
+  ctx.fillStyle = PAL.frame;
   roundRect(ctx, BOARD_X - 6, BOARD_Y - 6, COLS * TILE + 12, ROWS * TILE + 12, 12); ctx.fill();
   ctx.strokeStyle = '#334155'; ctx.lineWidth = 2;
   roundRect(ctx, BOARD_X - 6, BOARD_Y - 6, COLS * TILE + 12, ROWS * TILE + 12, 12); ctx.stroke();
@@ -334,6 +336,31 @@ export function drawBoard(ctx, game, view, t) {
     }
   }
 
+  // enemy intent routes: dashed path each revealed thief will walk next
+  // turn (red = fleeing to the gapura, amber = sneaking to a target,
+  // sky = baited by the bell), arrowhead on the last tile.
+  for (const unit of state.units) {
+    if (unit.side !== 'maling' || !unit.alive || !unit.revealed) continue;
+    const route = intentRoute(state, unit);
+    if (!route.length) continue;
+    const intent = thiefIntent(state, unit);
+    const pts = [tileCenter(unit.x, unit.y), ...route.map((r) => tileCenter(r.x, r.y))];
+    ctx.strokeStyle = intent.color; ctx.lineWidth = 3.5; ctx.setLineDash([7, 6]);
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath();
+    pts.forEach((pt, i) => { if (i === 0) ctx.moveTo(pt.px, pt.py); else ctx.lineTo(pt.px, pt.py); });
+    ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    const last = pts[pts.length - 1], prev = pts[pts.length - 2];
+    const ang = Math.atan2(last.py - prev.py, last.px - prev.px);
+    ctx.fillStyle = intent.color;
+    ctx.beginPath();
+    ctx.moveTo(last.px + Math.cos(ang) * 11, last.py + Math.sin(ang) * 11);
+    ctx.lineTo(last.px + Math.cos(ang + 2.5) * 9, last.py + Math.sin(ang + 2.5) * 9);
+    ctx.lineTo(last.px + Math.cos(ang - 2.5) * 9, last.py + Math.sin(ang - 2.5) * 9);
+    ctx.closePath(); ctx.fill();
+  }
+
   // units, back row first
   const sorted = [...state.units].filter((u) => u.alive).sort((a, b) => a.y - b.y);
   for (const unit of sorted) {
@@ -353,15 +380,15 @@ export function drawBoard(ctx, game, view, t) {
 
   // intent label: a fleeing thief's route reads at a glance (panic at nerve 1)
   for (const unit of sorted) {
-    if (unit.side !== 'maling' || !unit.revealed || unit.phase !== 'flee') continue;
+    if (unit.side !== 'maling' || !unit.revealed) continue;
     const c = tileCenter(unit.x, unit.y);
-    const label = unit.nerve <= (unit.trait === 'panicAt2' ? 2 : 1) ? 'PANIC \u2192 GAPURA' : '\u2192 GAPURA';
+    const label = thiefIntent(state, unit).label;
     ctx.font = 'bold 11px system-ui, sans-serif';
     const w = ctx.measureText(label).width + 16;
     const x = Math.max(10, Math.min(700 - w, c.px - w / 2)), y = c.py + 24;
     ctx.fillStyle = 'rgba(69,10,10,0.92)';
     roundRect(ctx, x, y, w, 18, 9); ctx.fill();
-    ctx.strokeStyle = '#f87171'; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = thiefIntent(state, unit).color; ctx.lineWidth = 1.5;
     roundRect(ctx, x, y, w, 18, 9); ctx.stroke();
     ctx.fillStyle = '#fecaca';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

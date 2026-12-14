@@ -13,6 +13,7 @@ export const SCALE = {
 };
 import { drawToolIcon, roundRect } from './unitArt.js';
 import { turnOrder, clockText, thiefUnits } from './state.js';
+import { thiefIntent } from './thiefAi.js';
 
 export const buttons = [];
 
@@ -170,19 +171,26 @@ export function drawSidePanel(ctx, game, view) {
   ctx.font = '14px system-ui, sans-serif';
   wrapText(ctx, view.previewText || 'Hover a thief in the red ring to preview the capture. Blue = move, red = capture range.', x + 12, 360, w - 24, 18, 2);
 
-  // --- log ---
-  panel(ctx, x, 386, w, 58);
+  // --- enemy intent: what every thief will do next turn, no guessing ---
+  panel(ctx, x, 386, w, 52, 'rgba(69,10,10,0.92)');
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.font = '13px system-ui, sans-serif';
-  state.log.slice(0, 3).forEach((line, i) => {
-    ctx.fillStyle = i === 0 ? '#f1f5f9' : '#94a3b8';
-    const text = line.length > 78 ? line.slice(0, 77) + '…' : line;
-    ctx.fillText((i === 0 ? '▸ ' : '  ') + text, x + 12, 402 + i * 17);
-  });
+  ctx.fillStyle = '#fca5a5';
+  ctx.font = 'bold 13px system-ui, sans-serif';
+  ctx.fillText('⚠ ENEMY INTENT — NEXT TURN', x + 12, 400);
+  const intents = thiefUnits(state).map((t) => t.revealed
+    ? t.name.replace('Thief ', '') + ': ' + thiefIntent(state, t).label
+    : t.name.replace('Thief ', '') + ': HIDDEN ?');
+  ctx.fillStyle = '#fecaca';
+  ctx.font = 'bold ' + (intents.join('').length > 62 ? 12 : 13.5) + 'px system-ui, sans-serif';
+  wrapText(ctx, intents.length ? intents.join('  ·  ') : 'All thieves caught — alley safe!', x + 12, 421, w - 24, 17, 2);
 
-  ctx.fillStyle = '#94a3b8';
+  // --- log ---
   ctx.font = '12.5px system-ui, sans-serif';
-  ctx.fillText('Click select/move/capture · Tab next · Arrows+Enter cursor · Space end turn', x + 2, 460);
+  state.log.slice(0, 2).forEach((line, i) => {
+    ctx.fillStyle = i === 0 ? '#f1f5f9' : '#94a3b8';
+    const text = line.length > 82 ? line.slice(0, 81) + '…' : line;
+    ctx.fillText((i === 0 ? '▸ ' : '  ') + text, x + 2, 452 + i * 16);
+  });
 }
 
 export function drawBanner(ctx, game, t) {

@@ -29,24 +29,27 @@ const SHORT = {
 const shortReasons = (p) => p.reasons.slice(1).map((r) => SHORT[r] || r).join(' · ');
 
 export function stageShot(game, shot) {
-  const night = shot === 3 ? 4 : shot === 4 ? NIGHTS.length - 1 : 0;
+  const night = shot === 1 ? 3 : shot === 2 ? 1 : shot === 3 ? 4 : NIGHTS.length - 1;
   const state = startNight(game, night);
   state.log = [];
   if (shot === 1) {
-    // Cover, mid-game: caught 2/3, round 6, score 750. Pak Hansip selected
-    // (blue move range, red capture ring on the last thief), Bu Sari's cone
-    // lit on him, preview 98% from marked + lamp + loot.
+    // Cover, Night 4 RAIN mid-game: caught 2/5, round 6, score 1050.
+    // Three live intents on screen — Fridge LOOTING, Goat PANIC, Gas FLEE —
+    // dashed routes to the gapura, Hansip's 98% capture callout from the
+    // real hitPreview (marked + lamp + loot, rain -10, capped at 98).
     state.round = 6; state.clockMin = 3 * 60 + 35;
     state.captured = 2;
-    game.score = 750;
+    game.score = 1050;
     place(state, 'rt', 2, 3);
     place(state, 'senter', 4, 3, { face: { x: 1, y: 0 } });
     place(state, 'sepeda', 4, 5);
     const hansip = place(state, 'hansip', 6, 3);
     const gas = place(state, 'Thief Gas', 8, 3,
       { nerve: 2, revealed: true, phase: 'flee', hasLoot: true, marked: true });
-    place(state, 'Thief Laundry', 7, 4, { alive: false });
-    place(state, 'Thief Chicken', 11, 5, { alive: false });
+    place(state, 'Thief Fridge', 9, 5, { nerve: 8, revealed: true, phase: 'looting' });
+    place(state, 'Thief Goat', 11, 6, { nerve: 2, revealed: true, phase: 'flee', hasLoot: true });
+    place(state, 'Thief Shadow', 9, 3, { alive: false });
+    place(state, 'Thief Phone', 11, 4, { alive: false });
     state.selectedId = hansip.uid;
     state.mode = 'move';
     state.hover = { x: gas.x, y: gas.y };
@@ -57,10 +60,10 @@ export function stageShot(game, shot) {
       title: p.chance + '% · NERVE -' + p.power + (gas.nerve <= p.power ? ' · CAPTURE!' : ''),
       sub: shortReasons(p),
     };
-    logMsg(state, 'Thief Chicken CAUGHT by Pak Hansip — loot recovered!');
-    logMsg(state, 'Last thief marked in the flashlight, running for the gapura!');
+    logMsg(state, 'Rain in Gang Cempaka — Fridge is looting, Goat is panicking!');
+    logMsg(state, 'Thief Gas marked in the flashlight, running for the gapura!');
   } else if (shot === 2) {
-    // Kentongan alarm mid-game (caught 1/3, score 450): gold radius-3 rings,
+    // Kentongan alarm, Night 2 teal Gang Kenanga (caught 1/4, score 450): gold radius-3 rings,
     // neighbours awake, hidden thief revealed + slowed.
     state.round = 4; state.clockMin = 3 * 60 + 21;
     state.captured = 1;
@@ -69,16 +72,17 @@ export function stageShot(game, shot) {
     place(state, 'senter', 5, 4, { face: { x: 1, y: 0 } });
     place(state, 'sepeda', 4, 6);
     place(state, 'hansip', 7, 6);
-    place(state, 'Thief Gas', 8, 2, { nerve: 3, revealed: true, slow: 2 });
-    place(state, 'Thief Laundry', 7, 4, { hidden: false, revealed: true, marked: true, slow: 2, nerve: 3 });
-    place(state, 'Thief Chicken', 9, 5, { alive: false }); // already caught
+    place(state, 'Thief Chicken', 8, 2, { nerve: 3, revealed: true, slow: 2 });
+    place(state, 'Thief Sandals', 7, 4, { hidden: false, revealed: true, marked: true, slow: 2, nerve: 3 });
+    place(state, 'Thief Battery', 10, 5, { revealed: true, nerve: 5 });
+    place(state, 'Thief Gas', 9, 5, { alive: false }); // already caught
     state.selectedId = rt.uid;
     state.mode = 'ability';
     state.effects.push({ type: 'alarm', x: 6, y: 3, r: 3, t: 0.12 });
     state.floaters.push({ x: 6, y: 2.2, text: 'TOK TOK TOK!', color: '#fbbf24', t: 0.05 });
-    state.previewOverride = 'Kentongan Alarm radius 3: every thief inside is revealed, slowed (move -2) and nerve -1. Neighbours wake up! Caught 1/3.';
+    state.previewOverride = 'Kentongan Alarm radius 3: every thief inside is revealed, slowed (move -2) and nerve -1. Neighbours wake up! Caught 1/4.';
     logMsg(state, 'TOK TOK TOK! Kentongan alarm — 2 thieves slowed, neighbours awake!');
-    logMsg(state, 'Thief Laundry revealed in the laundry lines!');
+    logMsg(state, 'Thief Sandals revealed in the laundry lines!');
   } else if (shot === 3) {
     // Night 5 BLACKOUT, round 9, caught 3/5: the miss explains itself.
     // Bu Sari's beam into the laundry is base 92 - 25 = 67% and the dead
