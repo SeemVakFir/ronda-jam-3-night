@@ -1,4 +1,4 @@
-# RONDA JAM 3 — 7 nights, 7 kampung maps, 10 thief types, 9 named modifiers: strip -25 laundry cover, stack +15 flashlight mark, nerve-2 sarung net — enemy intent + escape routes printed every turn, thieves loot, panic & shove for the gapura, 2 escapes lose
+# RONDA JAM 3 — 7 nights + 365 seeded gangs, 10 thief types, 12-perk draft, 10 named modifiers: enemy intent + escape routes printed every turn, combo captures, morale cascades, warga trust, kentongan/flashlight/sarung-net — 2 escapes lose
 
 [![make.fun](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600)
 [![peringkat](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/SeemVakFir/ronda-jam-3-night/rank.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600)
@@ -15,7 +15,7 @@ A turn-based tactics game for the [make.fun "Make the best turn-based tactics ga
 - **Bang Dedi — Bike (sepeda)** (move 6, range 1): fastest wheels in the kampung. *Bell Bait* baits thieves toward the bike bell.
 - **Pak Hansip — Net (sarung)** (move 3, range 2): a thrown sarong is a net — nerve -2 and the thief cannot move.
 
-Capture is nerve damage: break a thief's nerve and he is caught. Every capture previews its odds before you commit, with 9 named hit modifiers — laundry cover -25, lamp light +10, marked by flashlight +15, patrol-post aura +10, carrying loot +10, rain -10, blackout lamps off +0, full moon +10, warga awake aura +10 — so a miss always explains itself. **Enemy intent is never a guess:** an intent panel lists what every thief will do next turn (SNEAK → TARGET, LOOTING, FLEE/PANIC → GAPURA, BAITED → BELL, NETTED, HIDDEN ?), each revealed thief wears that label on the board, and a dashed route shows the exact tiles he will walk — red to the gapura, amber to his target. Terrain changes the plan: puddles cost 2 move, laundry hides thieves, lamps light them up, the patrol-post aura sharpens aim. Thieves shove past your units (bumped — lose a move), panic at low nerve, and two escapes (or dawn at round 12) ends the night.
+Capture is nerve damage: break a thief's nerve and he is caught. Every capture previews its odds before you commit, with 10 named hit modifiers — laundry cover -25, lamp light +10, marked by flashlight +15, patrol-post aura +10, carrying loot +10, rain -10, blackout lamps off +0, full moon +10, warga awake aura +10, warga trust +5/-5 — so a miss always explains itself. Captures chain into a **combo** (x2, x3… inside one round, +50 score per link) and trigger a **morale cascade**: every thief within 3 tiles of a capture loses nerve -1 and may panic early. The **warga trust meter** (0-100) rises on captures and falls when thieves loot or escape; at 75+ the whole gang aims +5, at 25 or below the warga sleep through it at -5. **Enemy intent is never a guess:** an intent panel lists what every thief will do next turn (SNEAK → TARGET, LOOTING, FLEE/PANIC → GAPURA, BAITED → BELL, NETTED, HIDDEN ?), each revealed thief wears that label on the board, and a dashed route shows the exact tiles he will walk — red to the gapura, amber to his target. Terrain changes the plan: puddles cost 2 move, laundry hides thieves, lamps light them up, the patrol-post aura sharpens aim. Thieves shove past your units (bumped — lose a move), panic at low nerve, and two escapes (or dawn at round 12) ends the night.
 
 ## Seven nights, ten thief types
 
@@ -23,17 +23,19 @@ Seven nights, seven kampung maps, 31 thieves in all (3, then 4, 4, then 5 a nigh
 
 Ten thief types: Gas, Laundry, Chicken, Battery, Sandals and Cash — plus four with real traits. **Thief Fridge** (nerve 8, move 2) is too heavy to slow or net. **Thief Shadow** stays hidden anywhere, not just in laundry, until light finds him. **Thief Goat** is skittish and panics at nerve 2 instead of 1. **Thief Phone** (move 5) has his earbuds in and cannot hear the bike bell.
 
-Finish all seven nights for one of 3 graded endings, counted from your total escapes: **Legend of the Gang** (0 escapes), **Alley Safe** (1-2), or **Pyrrhic Dawn** (3+). Then press Enter for **NG+ Nightmare**: the same seven nights with every thief at nerve +2 and move +1 (cap 5).
+Between nights you draft **1 of 3 perks from a 12-perk pool** — Kopi Keras (+5% hit), Sepatu Lari (move up), Senter LED (range/reveal up), Kentongan Besar (alarm radius 4), Sarung Dobel (net nerve -3), Warga Sigap (aura reach), Ronda Kompak (flanking +10), Kopi Tubruk Stok (cooldowns 2), Peta Gang (all revealed), Obat Nyamuk (laundry cover -15), Pos Terang (lamp radius 3), Semangat Warga (+100/capture, double trust) — kept for the rest of the run.
+
+Finish all seven nights for one of 3 graded endings, counted from your total escapes: **Legend of the Gang** (0 escapes), **Alley Safe** (1-2), or **Pyrrhic Dawn** (3+). Then the patrol goes endless: **365 seeded gangs**, each one generated deterministically from its seed (same seed, same gang — 365 unique, connectivity-validated maps with scaling thief counts, nerve, modifiers and events), perks and trust carrying over. Press N instead for **NG+ Nightmare**: the same seven nights with every thief at nerve +2 and move +1 (cap 5).
 
 ## Controls
 
 - **Mouse** — click a ronda to select, blue tile to move, thief in the red ring to capture; buttons for MOVE / CAPTURE / ABILITY / WAIT / END TURN
 - **Tab** — next ronda · **Arrows + Enter** — keyboard cursor · **1/2/3** — mode / ability
-- **Space** — end turn · **R** — restart night · **M** — mute
+- **Space** — end turn · **R** — restart night · **M** — mute · **1/2/3** — pick a draft perk between nights
 
 ## What is in this repo
 
-- `game/` — the playable game: `index.html` plus ES modules under `game/src/`, one job per file (`config`, `pathfinding`, `state`, `combat`, `thiefAi`, `renderer`, `unitArt`, `hud`, `audioSynth`, `input`, `shotStaging`, `main`). All art is drawn in code on canvas; all sound is synthesized with Web Audio. No external files, no network.
+- `game/` — the playable game: `index.html` plus ES modules under `game/src/`, one job per file (`config`, `systems` — 365 seeded gangs + 12-perk draft, `pathfinding`, `state`, `combat`, `thiefAi`, `renderer`, `unitArt`, `hud`, `audioSynth`, `input`, `shotStaging`, `main`). All art is drawn in code on canvas; all sound is synthesized with Web Audio. No external files, no network.
 - `screenshots/` — 4 screenshots of the game running in desktop Chrome (`?shot=1..4` stages each scene deterministically).
 - `main.ts` — the hand-in program: it copies `game/` plus `screenshots/` into `/output` and writes `dossier.json` through the vendored make.fun library.
 - `vendor/makefun-game.ts` — library from the kit, kept exactly as handed out.

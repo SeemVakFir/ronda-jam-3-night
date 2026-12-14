@@ -4,13 +4,14 @@
 import { TILE, BOARD_X, BOARD_Y, COLS, ROWS, tileCenter, TRAIT_INFO } from './config.js';
 import { moveRange, coneTiles, tilesInRadius, manhattan, key } from './pathfinding.js';
 import {
-  createGame, startNight, selectedUnit, rondaUnits, thiefUnits,
+  createGame, startNight, startSeeded, selectedUnit, rondaUnits, thiefUnits,
   beginPlayerRound, checkNightEnd, logMsg, refreshReveal,
 } from './state.js';
 import { hitPreview, inCaptureRange, basicAttack, useAbility } from './combat.js';
 import { planThiefTurn, afterThiefMove, applyLoot, applyEscape } from './thiefAi.js';
 import { drawBoard } from './renderer.js';
-import { drawTopBar, drawSidePanel, drawBanner, drawTitle, drawFooter, drawCallout, buttons } from './hud.js';
+import { drawTopBar, drawSidePanel, drawBanner, drawTitle, drawFooter, drawCallout, drawDraft, buttons } from './hud.js';
+import { draftPerks } from './systems.js';
 import { attachInput } from './input.js';
 import { playSound } from './audioSynth.js';
 import { stageShot } from './shotStaging.js';
@@ -79,7 +80,7 @@ function computeView() {
       view.attackTargets = thiefUnits(state).filter((t) => t.revealed && inCaptureRange(sel, t));
     }
     if (state.mode === 'ability' && !sel.acted && sel.cooldown === 0) {
-      if (sel.id === 'rt') view.abilityTiles = tilesInRadius(state, sel, 3);
+      if (sel.id === 'rt') view.abilityTiles = tilesInRadius(state, sel, state.perks?.includes('kentongan-besar') ? 4 : 3);
       else if (sel.id === 'sepeda') view.abilityTiles = tilesInRadius(state, sel, 4);
       else if (sel.id === 'hansip') view.abilityTiles = tilesInRadius(state, sel, 2);
       else if (sel.id === 'senter') {
@@ -245,19 +246,36 @@ function handleButton(id) {
   playSound(game, 'select');
 }
 
+function nextAfterWin() {
+  if (game.state.def.seeded) startSeeded(game, game.seedIndex + 1);
+  else startNight(game, game.nightIndex + 1);
+}
 function advanceScreen() {
   if (game.screen === 'title') {
     game.score = 0; game.totalEscaped = 0; game.ending = null; game.ngPlus = false;
+    game.perks = []; game.trust = 50; game.seedIndex = 0;
     startNight(game, 0);
   } else if (game.screen === 'nightWin') {
-    startNight(game, game.nightIndex + 1);
+    // Between nights: draft 1 of 3 perks, kept for the rest of the run.
+    const key = game.state.def.seeded || game.nightIndex + 1;
+    game.draft = draftPerks(game.perks, key);
+    if (game.draft.length) game.screen = 'draft';
+    else nextAfterWin();
   } else if (game.screen === 'nightLose') {
-    startNight(game, game.nightIndex);
+    if (game.state.def.seeded) startSeeded(game, game.seedIndex);
+    else startNight(game, game.nightIndex);
   } else if (game.screen === 'campaignWin') {
-    // NG+ nightmare: same seven nights, thieves nerve +2 / move +1 (cap 5).
-    game.score = 0; game.totalEscaped = 0; game.ending = null; game.ngPlus = true;
-    startNight(game, 0);
+    // Finale cleared: endless seeded gangs, perks and trust carry over.
+    startSeeded(game, 1);
   }
+  animQueue = []; currentAnim = null; activeThiefId = null;
+}
+function pickPerk(i) {
+  const perk = (game.draft || [])[i];
+  if (!perk) return;
+  game.perks.push(perk.id);
+  game.draft = null;
+  nextAfterWin();
   animQueue = []; currentAnim = null; activeThiefId = null;
 }
 
@@ -269,6 +287,11 @@ attachInput(canvas, {
     state.hover = tx >= 0 && ty >= 0 && tx < COLS && ty < ROWS ? { x: tx, y: ty } : null;
   },
   click({ px, py }) {
+    if (game.screen === 'draft') {
+      const hit = buttons.find((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
+      if (hit) pickPerk(Number(hit.id.slice(4)));
+      return;
+    }
     if (game.screen !== 'play') { advanceScreen(); return; }
     const hit = buttons.find((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
     if (hit) { handleButton(hit.id); return; }
@@ -278,11 +301,23 @@ attachInput(canvas, {
   key(code) {
     const state = game.state;
     if (code === 'KeyM') { game.muted = !game.muted; return; }
+    if (game.screen === 'draft') {
+      if (code.startsWith('Digit')) pickPerk(Number(code.slice(5)) - 1);
+      return;
+    }
     if (game.screen !== 'play') {
+      if (game.screen === 'campaignWin' && code === 'KeyN') {
+        // NG+ nightmare: same seven nights, thieves nerve +2 / move +1.
+        game.score = 0; game.totalEscaped = 0; game.ending = null; game.ngPlus = true;
+        game.perks = []; game.trust = 50; game.seedIndex = 0;
+        startNight(game, 0);
+        animQueue = []; currentAnim = null; activeThiefId = null;
+        return;
+      }
       if (code === 'Enter' || code === 'Space') advanceScreen();
       return;
     }
-    if (code === 'KeyR') { startNight(game, game.nightIndex); animQueue = []; currentAnim = null; return; }
+    if (code === 'KeyR') { if (state.def.seeded) startSeeded(game, game.seedIndex); else startNight(game, game.nightIndex); animQueue = []; currentAnim = null; return; }
     if (busy() || state.phase !== 'player') return;
     const sel = selectedUnit(state);
     if (code === 'Tab') {
@@ -333,6 +368,7 @@ function frame(now) {
     drawBoard(ctx, game, view, t);
     drawSidePanel(ctx, game, view);
     if (game.screen === 'title') drawTitle(ctx, game, t);
+    else if (game.screen === 'draft') drawDraft(ctx, game, t);
     else { drawBanner(ctx, game, t); drawCallout(ctx, game); }
     drawFooter(ctx);
   }

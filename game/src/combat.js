@@ -1,7 +1,7 @@
 // Capture combat for Ronda Jam 3: hit previews with named modifiers (so a miss
 // always explains itself), basic attacks, and the four ronda abilities.
 import { manhattan, terrainAt, coneTiles, tilesInRadius } from './pathfinding.js';
-import { logMsg, addFloater, refreshReveal, lampTiles, postTiles, thiefUnits } from './state.js';
+import { logMsg, addFloater, refreshReveal, lampTiles, postTiles, thiefUnits, rondaUnits } from './state.js';
 import { playSound } from './audioSynth.js';
 
 // Why a shot might miss, in plain words, before you commit to it.
@@ -10,11 +10,13 @@ export function hitPreview(state, attacker, target, kind = 'basic') {
   let chance = kind === 'net' ? 85 : attacker.hit;
   reasons.push(attacker.attackName + ' base ' + chance + '%');
   if (target.marked) { chance += 15; reasons.push('marked by flashlight +15'); }
-  if (terrainAt(state, target.x, target.y) === 'J') { chance -= 25; reasons.push('laundry cover -25'); }
-  const nearLamp = lampTiles(state).some((l) => manhattan(l, target) <= 2);
+  const laundryPenalty = state.perks?.includes('obat-nyamuk') ? 15 : 25;
+  if (terrainAt(state, target.x, target.y) === 'J') { chance -= laundryPenalty; reasons.push('laundry cover -' + laundryPenalty); }
+  const lampR = state.perks?.includes('pos-terang') ? 3 : 2;
+  const nearLamp = lampTiles(state).some((l) => manhattan(l, target) <= lampR);
   if (nearLamp && state.modifier === 'blackout') reasons.push('blackout: lamps off +0');
   else if (nearLamp) { chance += 10; reasons.push('lamp light +10'); }
-  const postR = state.modifier === 'wargaAwake' ? 2 : 0;
+  const postR = state.modifier === 'wargaAwake' ? 2 : state.perks?.includes('warga-sigap') ? 1 : 0;
   if (postTiles(state).some((p) => manhattan(p, attacker) <= postR)) {
     chance += 10;
     reasons.push(state.modifier === 'wargaAwake' ? 'warga awake aura +10' : 'patrol-post aura +10');
@@ -22,8 +24,14 @@ export function hitPreview(state, attacker, target, kind = 'basic') {
   if (target.hasLoot) { chance += 10; reasons.push('carrying loot +10'); }
   if (state.modifier === 'rain') { chance -= 10; reasons.push('rain -10'); }
   if (state.modifier === 'fullMoon') { chance += 10; reasons.push('full moon +10'); }
+  if (state.perks?.includes('ronda-kompak') &&
+      rondaUnits(state).some((u) => u !== attacker && manhattan(u, target) <= 1)) {
+    chance += 10; reasons.push('flanked by ronda +10');
+  }
+  if ((state.trust ?? 50) >= 75) { chance += 5; reasons.push('warga trust +5'); }
+  else if ((state.trust ?? 50) <= 25) { chance -= 5; reasons.push('warga asleep -5'); }
   chance = Math.max(30, Math.min(98, chance));
-  const power = kind === 'net' ? 2 : attacker.power;
+  const power = kind === 'net' ? (state.perks?.includes('sarung-dobel') ? 3 : 2) : attacker.power;
   return { chance, power, reasons };
 }
 
@@ -38,10 +46,31 @@ function damageThief(game, thief, amount, sourceLabel) {
   if (thief.nerve <= 0 && thief.alive) {
     thief.alive = false;
     state.captured += 1;
-    game.score += 300 + (thief.hasLoot ? 150 : 0);
-    addFloater(state, thief.x, thief.y - 0.6, 'CAUGHT!', '#4ade80');
-    logMsg(state, thief.name + ' CAUGHT by ' + sourceLabel + (thief.hasLoot ? ' — loot recovered!' : '!'));
+    state.combo = (state.combo || 0) + 1;
+    state.comboBest = Math.max(state.comboBest || 0, state.combo);
+    const comboBonus = (state.combo - 1) * 50;
+    game.score += 300 + (thief.hasLoot ? 150 : 0) + comboBonus +
+      (state.perks?.includes('semangat-warga') ? 100 : 0);
+    const trustGain = state.perks?.includes('semangat-warga') ? 12 : 6;
+    state.trust = Math.min(100, (state.trust ?? 50) + trustGain);
+    addFloater(state, thief.x, thief.y - 0.6,
+      state.combo > 1 ? 'CAUGHT! COMBO x' + state.combo + ' +' + comboBonus : 'CAUGHT!', '#4ade80');
+    logMsg(state, thief.name + ' CAUGHT by ' + sourceLabel +
+      (state.combo > 1 ? ' — COMBO x' + state.combo + '!' : '') +
+      (thief.hasLoot ? ' Loot recovered!' : ''));
     playSound(game, 'capture');
+    // Morale cascade: watching a mate get caught rattles nearby thieves
+    // (nerve -1, floored at 1 — it panics them, it never chain-captures).
+    for (const other of thiefUnits(state)) {
+      if (other !== thief && manhattan(other, thief) <= 3 && other.nerve > 1) {
+        other.nerve -= 1;
+        addFloater(state, other.x, other.y - 0.6, 'MORALE -1', '#fda4af');
+        if (other.nerve <= (other.trait === 'panicAt2' ? 2 : 1) && other.phase === 'toTarget') {
+          other.phase = 'flee';
+          logMsg(state, other.name + ' panics at the capture and runs for the gapura!');
+        }
+      }
+    }
   } else if (thief.nerve <= (thief.trait === 'panicAt2' ? 2 : 1) && thief.phase === 'toTarget') {
     thief.phase = 'flee';
     logMsg(state, thief.name + ' panics and runs for the gapura!');
@@ -74,13 +103,14 @@ export function useAbility(game, unit, clickTile) {
   if (unit.cooldown > 0 || unit.acted) return false;
   if (unit.id === 'rt') {
     // Kentongan alarm: sound carries through houses, wakes the warga.
-    const ring = tilesInRadius(state, unit, 3);
-    state.effects.push({ type: 'alarm', x: unit.x, y: unit.y, r: 3, t: 0 });
+    const alarmR = state.perks?.includes('kentongan-besar') ? 4 : 3;
+    const ring = tilesInRadius(state, unit, alarmR);
+    state.effects.push({ type: 'alarm', x: unit.x, y: unit.y, r: alarmR, t: 0 });
     state.shake = 6;
     playSound(game, 'kentongan');
     let hitCount = 0;
     for (const thief of thiefUnits(state)) {
-      if (manhattan(unit, thief) <= 3) {
+      if (manhattan(unit, thief) <= alarmR) {
         thief.revealed = true; thief.hidden = false; thief.exposed = true;
         if (thief.trait !== 'heavy') thief.slow = 2; // Fridge shrugs off the slow
         else addFloater(state, thief.x, thief.y - 0.6, 'TOO HEAVY TO SLOW!', '#fca5a5');
@@ -90,7 +120,7 @@ export function useAbility(game, unit, clickTile) {
     }
     logMsg(state, 'TOK TOK TOK! Kentongan alarm — ' + hitCount + ' thief slowed, neighbours awake!');
     addFloater(state, unit.x, unit.y - 0.7, 'TOK TOK TOK!', '#fbbf24');
-    unit.cooldown = 3; unit.acted = true;
+    unit.cooldown = state.perks?.includes('kopi-stok') ? 2 : 3; unit.acted = true;
     refreshReveal(state);
     return true;
   }
@@ -110,7 +140,7 @@ export function useAbility(game, unit, clickTile) {
       }
     }
     logMsg(state, 'Bu Sari sweeps the flashlight — ' + found + ' thief revealed + marked.');
-    unit.cooldown = 3; unit.acted = true;
+    unit.cooldown = state.perks?.includes('kopi-stok') ? 2 : 3; unit.acted = true;
     refreshReveal(state);
     return true;
   }
@@ -129,7 +159,7 @@ export function useAbility(game, unit, clickTile) {
     }
     logMsg(state, 'KRING KRING! ' + baited + ' thief turns toward the bike bell.');
     addFloater(state, unit.x, unit.y - 0.7, 'KRING KRING!', '#7dd3fc');
-    unit.cooldown = 3; unit.acted = true;
+    unit.cooldown = state.perks?.includes('kopi-stok') ? 2 : 3; unit.acted = true;
     return true;
   }
   if (unit.id === 'hansip') {
@@ -146,12 +176,12 @@ export function useAbility(game, unit, clickTile) {
         target.immobilized = 1;
         logMsg(state, 'Sarung Net wraps ' + target.name + ' — he cannot move!');
       }
-      damageThief(game, target, 2, 'Pak Hansip');
+      damageThief(game, target, preview.power, 'Pak Hansip');
     } else {
       addFloater(state, target.x, target.y, 'MISS!', '#e2e8f0');
       logMsg(state, 'Sarung Net misses ' + target.name + ' (' + preview.chance + '%).');
     }
-    unit.cooldown = 3; unit.acted = true;
+    unit.cooldown = state.perks?.includes('kopi-stok') ? 2 : 3; unit.acted = true;
     refreshReveal(state);
     return true;
   }

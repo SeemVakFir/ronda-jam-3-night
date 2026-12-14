@@ -1,6 +1,7 @@
 // Game state for Ronda Jam 3: building a night, turn order, reveal rules, win/lose.
 import { NIGHTS, RONDA_TEMPLATES, MAX_ROUNDS, MODIFIER_INFO, EVENT_INFO } from './config.js';
 import { manhattan, terrainAt } from './pathfinding.js';
+import { generateNight } from './systems.js';
 
 let uid = 1;
 
@@ -11,21 +12,28 @@ export function createGame() {
     score: 0,
     totalEscaped: 0, // across won nights, for the graded campaign ending
     ending: null,
+    perks: [], // 12-perk draft picks, kept across the campaign + seeded gangs
+    trust: 50, // warga trust 0..100: captures raise it, loot/escapes drop it
+    seedIndex: 0, // current seeded gang (1..365) once endless starts
+    draft: null, // 3 perk cards on offer between nights
     ngPlus: false, // New Game+ nightmare: thieves nerve +2, move +1 (cap 5)
     muted: false,
     state: null,
   };
 }
 
-export function startNight(game, nightIndex) {
-  const def = NIGHTS[nightIndex];
+export function startNight(game, nightIndex, defOverride = null) {
+  const def = defOverride || NIGHTS[nightIndex];
+  const perks = game.perks || [];
   const units = [];
   RONDA_TEMPLATES.forEach((t, i) => {
     units.push({
       uid: uid++, side: 'ronda', template: t, id: t.id, name: t.name, role: t.role,
       icon: t.icon, color: t.color, dark: t.dark,
       x: def.starts[i][0], y: def.starts[i][1], px: 0, py: 0,
-      move: t.move, range: t.range, power: t.power, hit: t.hit,
+      move: t.move + (perks.includes('sepatu-lari') ? (t.id === 'sepeda' ? 2 : 1) : 0),
+      range: t.range + (perks.includes('senter-led') && t.id === 'senter' ? 1 : 0),
+      power: t.power, hit: t.hit + (perks.includes('kopi-keras') ? 5 : 0),
       attackName: t.attackName, ability: t.ability, abilityText: t.abilityText,
       face: { x: 1, y: 0 }, moved: false, acted: false, cooldown: 0, bumped: false, alive: true,
     });
@@ -39,7 +47,7 @@ export function startNight(game, nightIndex) {
       nerve: t.nerve + (game.ngPlus ? 2 : 0), maxNerve: t.nerve + (game.ngPlus ? 2 : 0),
       target: t.target, trait: t.trait,
       phase: 'toTarget', hasLoot: false, lootName: def.targets[t.target].loot,
-      hidden: !!t.hidden, revealed: !t.hidden, marked: false,
+      hidden: !!t.hidden && !perks.includes('peta-gang'), revealed: !t.hidden || perks.includes('peta-gang'), exposed: perks.includes('peta-gang'), marked: false,
       slow: 0, immobilized: 0, distractedTo: null, face: { x: -1, y: 0 }, alive: true,
     });
   });
@@ -50,6 +58,7 @@ export function startNight(game, nightIndex) {
     captured: 0, escaped: 0, log: [], floaters: [], effects: [],
     banner: null, bannerT: 0, shake: 0, clockMin: 3 * 60,
     modifier: def.modifier || null, eventFired: false, ended: false,
+    perks: [...perks], trust: game.trust ?? 50, combo: 0, comboBest: 0,
   };
   game.state = state;
   game.nightIndex = nightIndex;
@@ -57,9 +66,16 @@ export function startNight(game, nightIndex) {
   logMsg(state, def.intro);
   if (state.modifier) logMsg(state, '⚠ ' + MODIFIER_INFO[state.modifier].label + ' — ' + MODIFIER_INFO[state.modifier].text);
   if (game.ngPlus) logMsg(state, 'NG+ NIGHTMARE — every thief nerve +2, move +1.');
+  if (perks.length) logMsg(state, 'Perks active: ' + perks.length + ' drafted. Warga trust ' + state.trust + '/100.');
   logMsg(state, 'Click a ronda, blue tiles = move, red ring = capture range.');
   refreshReveal(state);
   return state;
+}
+
+// Endless: the 365 seeded gangs after the campaign (same seed = same gang).
+export function startSeeded(game, seed) {
+  game.seedIndex = ((seed - 1) % 365) + 1;
+  return startNight(game, game.nightIndex, generateNight(game.seedIndex));
 }
 
 export function logMsg(state, text) {
@@ -91,11 +107,12 @@ export function clockText(state) {
 // Bu Sari's flashlight radius, a street lamp, the kentongan alarm, or a mark.
 export function refreshReveal(state) {
   const senter = state.units.find((u) => u.id === 'senter');
-  const torchR = state.modifier === 'rain' ? 2 : 3; // rain shrinks the beam
+  const torchR = (state.modifier === 'rain' ? 2 : 3) + (state.perks?.includes('senter-led') ? 1 : 0); // rain shrinks the beam
   const lampsOn = state.modifier !== 'blackout';
   for (const thief of thiefUnits(state)) {
     if (thief.marked || thief.exposed) { thief.revealed = true; continue; }
-    const nearLamp = lampsOn && lampTiles(state).some((l) => manhattan(l, thief) <= 2);
+    const lampR = state.perks?.includes('pos-terang') ? 3 : 2;
+    const nearLamp = lampsOn && lampTiles(state).some((l) => manhattan(l, thief) <= lampR);
     const inTorch = senter && manhattan(senter, thief) <= torchR;
     const nearPost = state.modifier === 'wargaAwake' &&
       postTiles(state).some((p) => manhattan(p, thief) <= 2);
@@ -127,6 +144,7 @@ export function lampTiles(state) {
 }
 
 export function beginPlayerRound(state) {
+  state.combo = 0; // combo chain counts captures inside one round
   state.round += 1;
   state.clockMin += 7;
   state.phase = 'player';
@@ -174,6 +192,7 @@ export function checkNightEnd(game) {
   const state = game.state;
   if (state.ended) return true; // counted once — no double bonus/escapes
   const total = state.def.thieves.length;
+  game.trust = state.trust;
   if (state.escaped >= 2) {
     state.ended = true;
     game.screen = 'nightLose';
@@ -185,7 +204,10 @@ export function checkNightEnd(game) {
     const bonus = Math.max(0, (MAX_ROUNDS - state.round) * 40);
     game.score += bonus + (state.escaped === 0 ? 250 : 0);
     game.totalEscaped += state.escaped;
-    if (game.nightIndex >= NIGHTS.length - 1) {
+    if (state.def.seeded) {
+      game.screen = 'nightWin';
+      state.banner = 'SEEDED GANG #' + state.def.seeded + ' CLEARED!';
+    } else if (game.nightIndex >= NIGHTS.length - 1) {
       game.screen = 'campaignWin';
       game.ending = game.totalEscaped === 0
         ? { tier: 'LEGEND OF THE GANG', text: 'Zero escapes in ' + NIGHTS.length + ' nights. The kampung sleeps safe.' }

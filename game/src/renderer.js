@@ -190,7 +190,7 @@ function overlayTile(ctx, x, y, fill, stroke) {
 // view: {moveTiles:Map, attackTargets:[units], abilityTiles:[], hover, cursor, selected}
 export function drawBoard(ctx, game, view, t) {
   const state = game.state;
-  PAL = NIGHT_PALETTES[Math.max(0, NIGHTS.indexOf(state.def))] || NIGHT_PALETTES[0];
+  PAL = NIGHT_PALETTES[state.def.paletteIndex ?? Math.max(0, NIGHTS.indexOf(state.def))] || NIGHT_PALETTES[0];
   ctx.save();
   if (state.shake > 0) {
     ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);

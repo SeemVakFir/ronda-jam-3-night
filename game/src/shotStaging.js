@@ -2,9 +2,9 @@
 // each frame shows the grid, move + capture ranges, turn order and thieves.
 // Cover is mid-game (caught 2/3, round 6), the giant callout numbers come
 // from the real hitPreview, shot 2 is the kentongan alarm mid-game, shot 3
-// explains a laundry-cover miss on the blackout night, and shot 4 is the
-// seventh night cleared with its graded ending.
-import { startNight, logMsg, checkNightEnd } from './state.js';
+// explains a laundry-cover miss on the blackout night, and shot 4 is
+// seeded gang #247 of 365 with drafted perks, trust and a combo chain.
+import { startNight, startSeeded, logMsg } from './state.js';
 import { NIGHTS } from './config.js';
 import { hitPreview } from './combat.js';
 
@@ -25,6 +25,9 @@ const SHORT = {
   'rain -10': 'RAIN -10',
   'full moon +10': 'FULL MOON +10',
   'blackout: lamps off +0': 'BLACKOUT +0',
+  'warga trust +5': 'TRUST +5',
+  'warga asleep -5': 'ASLEEP -5',
+  'flanked by ronda +10': 'FLANK +10',
 };
 const shortReasons = (p) => p.reasons.slice(1).map((r) => SHORT[r] || r).join(' · ');
 
@@ -39,6 +42,7 @@ export function stageShot(game, shot) {
     // real hitPreview (marked + lamp + loot, rain -10, capped at 98).
     state.round = 6; state.clockMin = 3 * 60 + 35;
     state.captured = 2;
+    state.trust = 82;
     game.score = 1050;
     place(state, 'rt', 2, 3);
     place(state, 'senter', 4, 3, { face: { x: 1, y: 0 } });
@@ -115,25 +119,42 @@ export function stageShot(game, shot) {
     logMsg(state, 'Bu Sari misses Thief Laundry — laundry lines hid him!');
     logMsg(state, 'Blackout: the dead lamp gives no light. Thief Shadow is still out there...');
   } else if (shot === 4) {
-    // Night 7 cleared, zero escapes all campaign: the graded ending banner
-    // comes from the real checkNightEnd, not from staging text.
-    state.round = 10; state.clockMin = 4 * 60 + 3;
-    state.captured = state.def.thieves.length;
-    state.escaped = 0;
-    game.totalEscaped = 0;
-    game.score = 5200;
-    place(state, 'rt', 4, 6);
-    place(state, 'senter', 6, 6, { face: { x: 1, y: 0 } });
-    place(state, 'sepeda', 8, 6);
-    place(state, 'hansip', 9, 6);
-    for (const thief of state.units.filter((u) => u.side === 'maling')) thief.alive = false;
-    checkNightEnd(game);
-    state.bannerT = 1;
-    state.floaters.push({ x: 5.5, y: 5.4, text: 'ALLEY SAFE!', color: '#4ade80', t: 0.05 });
-    const totalThieves = NIGHTS.reduce((a, n) => a + n.thieves.length, 0);
-    state.previewOverride = 'Night ' + NIGHTS.length + '/' + NIGHTS.length + ' cleared — ' + totalThieves +
-      ' thieves across ' + NIGHTS.length + ' nights and maps, zero escapes. Enter: NG+ nightmare.';
-    logMsg(state, 'All five thieves caught. Seven nights, zero escapes — coffee time.');
+    // Endless proof: seeded gang #247 of 365 (blackout, teal palette),
+    // mid-game with 6 drafted perks, warga trust 88 and a combo chain —
+    // the campaign's scale and deep systems in one frame. The callout
+    // numbers come from the real hitPreview on the generated map.
+    game.perks = ['kopi-keras', 'sepatu-lari', 'senter-led', 'kentongan-besar', 'ronda-kompak', 'semangat-warga'];
+    game.trust = 88;
+    const seeded = startSeeded(game, 247);
+    seeded.log = [];
+    seeded.round = 8; seeded.clockMin = 3 * 60 + 49;
+    seeded.captured = 2;
+    seeded.combo = 2; seeded.comboBest = 2;
+    game.score = 3400;
+    place(seeded, 'rt', 2, 3);
+    place(seeded, 'senter', 4, 3, { face: { x: 1, y: 0 } });
+    place(seeded, 'sepeda', 6, 6);
+    const hansip = place(seeded, 'hansip', 7, 3);
+    const gas = place(seeded, 'Thief Gas', 9, 3,
+      { nerve: 2, revealed: true, phase: 'flee', hasLoot: true, marked: true });
+    place(seeded, 'Thief Goat', 11, 6, { nerve: 2, revealed: true, phase: 'flee', hasLoot: true });
+    place(seeded, 'Thief Shadow', 10, 4, { hidden: true, revealed: false });
+    place(seeded, 'Thief Chicken', 11, 1, { alive: false });
+    place(seeded, 'Thief Phone', 12, 7, { alive: false });
+    seeded.selectedId = hansip.uid;
+    seeded.mode = 'move';
+    seeded.hover = { x: gas.x, y: gas.y };
+    seeded.cursor = { x: gas.x, y: gas.y };
+    const p = hitPreview(seeded, hansip, gas);
+    seeded.callout = {
+      x: gas.x, y: gas.y, color: '#4ade80',
+      title: 'COMBO x2 · ' + p.chance + '% CAPTURE!',
+      sub: shortReasons(p) + ' · TRUST ' + seeded.trust,
+    };
+    seeded.previewOverride = 'SEEDED GANG #247/365 — same seed, same gang. 6/12 perks drafted, ' +
+      'warga trust 88 (+5), combo x2 chain, morale cascades on every capture.';
+    logMsg(seeded, 'Seeded gang #247 — blackout in Gang Anggrek, trust 88!');
+    logMsg(seeded, 'Combo x2: Thief Gas marked, looted, running for the gapura!');
   }
-  return state;
+  return game.state;
 }

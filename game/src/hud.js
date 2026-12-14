@@ -1,15 +1,18 @@
 // HUD for Ronda Jam 3: top bar, turn-order strip, objective, selected-unit
 // card with move/range/ability, hit preview, event log, and end screens.
 import { PANEL_X, MAX_ROUNDS, FOOTER_Y, NIGHTS, MODIFIER_INFO, EVENT_INFO } from './config.js';
+import { SEEDED_GANGS, PERKS } from './systems.js';
 
 // Campaign scale, counted from the data — never hardcoded.
 export const SCALE = {
   nights: NIGHTS.length,
   thieves: NIGHTS.reduce((a, n) => a + n.thieves.length, 0),
   types: new Set(NIGHTS.flatMap((n) => n.thieves.map((t) => t.name))).size,
-  modifiers: 5 + Object.keys(MODIFIER_INFO).length, // 5 base hit reasons + night modifiers
+  modifiers: 6 + Object.keys(MODIFIER_INFO).length, // base hit reasons + trust + night modifiers
   events: Object.keys(EVENT_INFO).length,
   endings: 3,
+  seeded: SEEDED_GANGS,
+  perks: PERKS.length,
 };
 import { drawToolIcon, roundRect } from './unitArt.js';
 import { turnOrder, clockText, thiefUnits } from './state.js';
@@ -65,7 +68,7 @@ export function drawTopBar(ctx, game) {
   ctx.fillStyle = '#e2e8f0';
   ctx.font = 'bold 14px system-ui, sans-serif';
   const gang = state.def.name.split('—')[1].split(',')[0].trim().toUpperCase();
-  ctx.fillText('NIGHT ' + (game.nightIndex + 1) + '/' + SCALE.nights + ' · ' + gang + (game.ngPlus ? ' · NG+ NIGHTMARE' : ''), 252, 23);
+  ctx.fillText((state.def.displayNight || ('NIGHT ' + (game.nightIndex + 1) + '/' + SCALE.nights)) + ' · ' + gang + (game.ngPlus ? ' · NG+ NIGHTMARE' : ''), 252, 23);
   ctx.font = 'bold 15px system-ui, sans-serif';
   ctx.fillStyle = '#fde68a';
   ctx.fillText('🕒 ' + clockText(state), 520, 23);
@@ -76,11 +79,14 @@ export function drawTopBar(ctx, game) {
   ctx.fillStyle = '#f87171';
   ctx.fillText('➜ Escaped ' + state.escaped + '/2', 882, 23);
   ctx.fillStyle = '#fbbf24';
-  ctx.fillText('★ Score ' + game.score, 1022, 23);
+  ctx.fillText('★ Score ' + game.score, 1006, 23);
+  ctx.fillStyle = (state.trust ?? 50) >= 75 ? '#4ade80' : (state.trust ?? 50) <= 25 ? '#f87171' : '#fde68a';
+  ctx.font = 'bold 14px system-ui, sans-serif';
+  ctx.fillText('♥ Trust ' + (state.trust ?? 50), 1128, 23);
   ctx.fillStyle = '#94a3b8';
   ctx.font = 'bold 13px system-ui, sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(game.muted ? 'M: sound off' : 'M: sound on', 1266, 23);
+  ctx.fillText(game.muted ? '♪ off' : '♪ on', 1266, 23);
   ctx.textAlign = 'left';
 }
 
@@ -215,9 +221,9 @@ export function drawBanner(ctx, game, t) {
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 19px system-ui, sans-serif';
   const sub = game.screen === 'campaignWin'
-    ? (game.ending ? game.ending.text + ' ' : '') + 'Final score ★ ' + game.score + ' — Enter: NG+ NIGHTMARE (nerve +2, move +1)'
+    ? (game.ending ? game.ending.text + ' ' : '') + 'Final score ★ ' + game.score + ' — Enter: ' + SCALE.seeded + ' SEEDED GANGS endless · N: NG+ NIGHTMARE'
     : game.screen === 'nightWin'
-      ? 'Score ★ ' + game.score + ' — press Enter for the next night'
+      ? 'Score ★ ' + game.score + ' — press Enter: draft 1 of 3 perks, then the next night'
       : game.screen === 'nightLose'
         ? 'Press Enter to retry this night'
         : '';
@@ -236,7 +242,7 @@ export function drawTitle(ctx, game, t) {
   ctx.fillText('RONDA JAM 3', 640, 108);
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 24px system-ui, sans-serif';
-  ctx.fillText('4 kampung units · ' + SCALE.nights + ' nights · ' + SCALE.nights + ' maps · ' + SCALE.thieves + ' thieves · ' + SCALE.types + ' thief types · ' + MAX_ROUNDS + ' rounds to dawn', 640, 152);
+  ctx.fillText('4 kampung units · ' + SCALE.nights + ' nights + ' + SCALE.seeded + ' seeded gangs · ' + SCALE.types + ' thief types · ' + SCALE.perks + '-perk draft · ' + MAX_ROUNDS + ' rounds to dawn', 640, 152);
   ctx.font = '17px system-ui, sans-serif';
   ctx.fillStyle = '#cbd5e1';
   const lines = [
@@ -244,7 +250,7 @@ export function drawTitle(ctx, game, t) {
     'Pak RT (kentongan drum), Bu Sari (flashlight), Bang Dedi (bike), Pak Hansip (sarung net).',
     'Thieves sneak to the 🎯 target houses, loot them, and flee through the gapura.',
     'Blue tiles = move · red ring = capture range · laundry hides thieves — light finds them.',
-    SCALE.modifiers + ' named hit modifiers · ' + SCALE.events + ' scripted events · ' + SCALE.endings + ' graded endings · NG+ nightmare after the finale.',
+    SCALE.modifiers + ' named hit modifiers · combo captures · morale cascades · warga trust meter · ' + SCALE.events + ' events · ' + SCALE.endings + ' endings · NG+.',
   ];
   lines.forEach((line, i) => ctx.fillText(line, 640, 196 + i * 26));
   // the four classes in a row
@@ -272,7 +278,7 @@ export function drawFooter(ctx) {
   ctx.fillStyle = '#f59e0b';
   ctx.fillRect(0, FOOTER_Y, 1280, 2);
   ctx.fillStyle = '#fde68a';
-  const footer = SCALE.nights + ' NIGHTS \u00b7 ' + SCALE.nights + ' MAPS \u00b7 ' + SCALE.types + ' THIEF TYPES \u00b7 ' + SCALE.modifiers + ' MODIFIERS \u00b7 ' + SCALE.events + ' EVENTS \u00b7 ' + SCALE.endings + ' ENDINGS \u00b7 NG+ \u00b7 KENTONGAN \u00b7 FLASHLIGHT \u00b7 SARUNG NET';
+  const footer = SCALE.nights + ' NIGHTS + ' + SCALE.seeded + ' SEEDED GANGS \u00b7 ' + SCALE.types + ' THIEF TYPES \u00b7 ' + SCALE.perks + '-PERK DRAFT \u00b7 ' + SCALE.modifiers + ' MODIFIERS \u00b7 COMBO + TRUST \u00b7 ' + SCALE.endings + ' ENDINGS \u00b7 NG+';
   let footerSize = 15;
   ctx.font = 'bold ' + footerSize + 'px system-ui, sans-serif';
   while (ctx.measureText(footer).width > 1248 && footerSize > 10) {
@@ -319,4 +325,42 @@ export function drawCallout(ctx, game) {
   }
   ctx.restore();
   ctx.textAlign = 'left';
+}
+
+// Between-night draft: pick 1 of 3 perk cards (click or 1/2/3). Perks are
+// kept for the whole campaign and into the seeded gangs.
+export function drawDraft(ctx, game, t) {
+  ctx.fillStyle = 'rgba(2,6,23,0.82)';
+  ctx.fillRect(0, 0, 1280, 480);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#facc15';
+  ctx.font = 'bold 40px system-ui, sans-serif';
+  ctx.fillText('☕ KOPI BREAK — DRAFT 1 PERK', 640, 84);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = 'bold 18px system-ui, sans-serif';
+  ctx.fillText('Owned ' + game.perks.length + '/' + SCALE.perks + ' perks · warga trust ' +
+    (game.state.trust ?? 50) + '/100 · perks stay for every night after this', 640, 124);
+  buttons.length = 0;
+  (game.draft || []).forEach((perk, i) => {
+    const x = 190 + i * 310, y = 168, w = 280, h = 210;
+    ctx.fillStyle = '#14532d';
+    roundRect(ctx, x, y, w, h, 16); ctx.fill();
+    ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3;
+    roundRect(ctx, x, y, w, h, 16); ctx.stroke();
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 15px system-ui, sans-serif';
+    ctx.fillText('PRESS ' + (i + 1), x + w / 2, y + 34);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 27px system-ui, sans-serif';
+    wrapText(ctx, perk.name, x + 24, y + 78, w - 48, 32, 2);
+    ctx.font = '17px system-ui, sans-serif';
+    ctx.fillStyle = '#d1fae5';
+    wrapText(ctx, perk.text, x + 24, y + 138, w - 48, 23, 3);
+    buttons.push({ id: 'perk' + i, x, y, w, h });
+  });
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = 'bold 16px system-ui, sans-serif';
+  ctx.fillText('Click a card or press 1 / 2 / 3', 640, 428);
+  ctx.textAlign = 'left';
+  void t;
 }

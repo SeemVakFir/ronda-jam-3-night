@@ -70,6 +70,7 @@ export function afterThiefMove(state, thief) {
 }
 
 export function applyLoot(state, thief) {
+  state.trust = Math.max(0, (state.trust ?? 50) - 4); // warga trust drops
   const target = state.targets[thief.target];
   logMsg(state, thief.name + ' grabbed the ' + thief.lootName + ' from ' + target.label + '! Stop him!');
   addFloater(state, thief.x, thief.y - 0.6, 'LOOT: ' + thief.lootName + '!', '#fbbf24');
@@ -78,6 +79,7 @@ export function applyLoot(state, thief) {
 export function applyEscape(state, thief) {
   thief.alive = false;
   state.escaped += 1;
+  state.trust = Math.max(0, (state.trust ?? 50) - 15); // warga trust drops hard
   logMsg(state, thief.name + ' slipped through the gapura' + (thief.hasLoot ? ' with the ' + thief.lootName : '') + '!');
   addFloater(state, thief.x, thief.y, 'ESCAPED!', '#f87171');
 }
