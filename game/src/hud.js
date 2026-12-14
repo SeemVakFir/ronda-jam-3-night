@@ -66,27 +66,40 @@ export function drawTopBar(ctx, game) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText('🌙 RONDA JAM 3', 16, 23);
   ctx.fillStyle = '#e2e8f0';
-  ctx.font = 'bold 14px system-ui, sans-serif';
   const gang = state.def.name.split('—')[1].split(',')[0].trim().toUpperCase();
-  ctx.fillText((state.def.displayNight || ('NIGHT ' + (game.nightIndex + 1) + '/' + SCALE.nights)) + ' · ' + gang + (game.ngPlus ? ' · NG+ NIGHTMARE' : ''), 252, 23);
+  const mod = state.modifier ? ' (' + MODIFIER_INFO[state.modifier].label + ')' : '';
+  const gangText = (state.def.displayNight || ('NIGHT ' + (game.nightIndex + 1) + '/' + SCALE.nights + ' HANDCRAFTED')) +
+    ' · ' + gang + mod + (game.ngPlus ? ' · NG+ NIGHTMARE' : '');
+  let gangSize = 13.5;
+  ctx.font = 'bold ' + gangSize + 'px system-ui, sans-serif';
+  while (ctx.measureText(gangText).width > 332 && gangSize > 10.5) {
+    gangSize -= 0.5;
+    ctx.font = 'bold ' + gangSize + 'px system-ui, sans-serif';
+  }
+  ctx.fillText(gangText, 222, 23);
   ctx.font = 'bold 15px system-ui, sans-serif';
   ctx.fillStyle = '#fde68a';
-  ctx.fillText('🕒 ' + clockText(state), 520, 23);
+  ctx.fillText(clockText(state), 566, 23);
   ctx.fillStyle = '#e2e8f0';
-  ctx.fillText('Round ' + state.round + '/' + MAX_ROUNDS, 612, 23);
+  ctx.fillText('Round ' + state.round + '/' + MAX_ROUNDS, 650, 23);
   ctx.fillStyle = '#4ade80';
-  ctx.fillText('✓ Caught ' + state.captured + '/' + state.def.thieves.length, 738, 23);
+  ctx.fillText('✓ Caught ' + state.captured + '/' + state.def.thieves.length, 752, 23);
   ctx.fillStyle = '#f87171';
-  ctx.fillText('➜ Escaped ' + state.escaped + '/2', 882, 23);
+  ctx.fillText('➜ Escaped ' + state.escaped + '/2', 864, 23);
   ctx.fillStyle = '#fbbf24';
-  ctx.fillText('★ Score ' + game.score, 1006, 23);
+  ctx.fillText('★ Score ' + game.score, 984, 23);
   ctx.fillStyle = (state.trust ?? 50) >= 75 ? '#4ade80' : (state.trust ?? 50) <= 25 ? '#f87171' : '#fde68a';
   ctx.font = 'bold 14px system-ui, sans-serif';
-  ctx.fillText('♥ Trust ' + (state.trust ?? 50), 1128, 23);
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillText('♥ Trust ' + (state.trust ?? 50), 1092, 23);
+  // scope proof in the top bar itself: the seeded endless gangs
+  ctx.fillStyle = '#14532d';
+  roundRect(ctx, 1172, 8, 96, 28, 8); ctx.fill();
+  ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 1.5;
+  roundRect(ctx, 1172, 8, 96, 28, 8); ctx.stroke();
+  ctx.fillStyle = '#bbf7d0';
   ctx.font = 'bold 13px system-ui, sans-serif';
-  ctx.textAlign = 'right';
-  ctx.fillText(game.muted ? '♪ off' : '♪ on', 1266, 23);
+  ctx.textAlign = 'center';
+  ctx.fillText(SCALE.seeded + ' SEEDED', 1220, 23);
   ctx.textAlign = 'left';
 }
 
@@ -172,7 +185,7 @@ export function drawSidePanel(ctx, game, view) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fde68a';
   ctx.font = 'bold 13px system-ui, sans-serif';
-  ctx.fillText('PREVIEW', x + 12, 340);
+  ctx.fillText('CAPTURE BREAKDOWN — BASE + EVERY MODIFIER', x + 12, 340);
   ctx.fillStyle = '#fef3c7';
   ctx.font = '14px system-ui, sans-serif';
   wrapText(ctx, view.previewText || 'Hover a thief in the red ring to preview the capture. Blue = move, red = capture range.', x + 12, 360, w - 24, 18, 2);
@@ -242,7 +255,7 @@ export function drawTitle(ctx, game, t) {
   ctx.fillText('RONDA JAM 3', 640, 108);
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 24px system-ui, sans-serif';
-  ctx.fillText('4 kampung units · ' + SCALE.nights + ' nights + ' + SCALE.seeded + ' seeded gangs · ' + SCALE.types + ' thief types · ' + SCALE.perks + '-perk draft · ' + MAX_ROUNDS + ' rounds to dawn', 640, 152);
+  ctx.fillText('4 asymmetric units · ' + SCALE.nights + ' handcrafted nights + ' + SCALE.seeded + ' seeded gangs · ' + SCALE.perks + '-perk draft · 2 escapes lose', 640, 152);
   ctx.font = '17px system-ui, sans-serif';
   ctx.fillStyle = '#cbd5e1';
   const lines = [
@@ -278,8 +291,8 @@ export function drawFooter(ctx) {
   ctx.fillStyle = '#f59e0b';
   ctx.fillRect(0, FOOTER_Y, 1280, 2);
   ctx.fillStyle = '#fde68a';
-  const footer = SCALE.nights + ' NIGHTS + ' + SCALE.seeded + ' SEEDED GANGS \u00b7 ' + SCALE.types + ' THIEF TYPES \u00b7 ' + SCALE.perks + '-PERK DRAFT \u00b7 ' + SCALE.modifiers + ' MODIFIERS \u00b7 COMBO + TRUST \u00b7 ' + SCALE.endings + ' ENDINGS \u00b7 NG+';
-  let footerSize = 15;
+  const footer = SCALE.nights + ' HANDCRAFTED NIGHTS \u00b7 ' + SCALE.seeded + ' SEEDED GANGS \u00b7 4 ASYMMETRIC UNITS \u00b7 ' + SCALE.modifiers + ' HIT MODIFIERS \u00b7 ' + SCALE.perks + '-PERK DRAFT \u00b7 INTENT + ROUTES';
+  let footerSize = 16;
   ctx.font = 'bold ' + footerSize + 'px system-ui, sans-serif';
   while (ctx.measureText(footer).width > 1248 && footerSize > 10) {
     footerSize -= 0.5;
@@ -297,12 +310,17 @@ export function drawCallout(ctx, game) {
   const c = game.state && game.state.callout;
   if (!c) return;
   const cx = 14 + c.x * 46 + 23, cy = 52 + c.y * 46 + 23;
-  ctx.font = 'bold 31px system-ui, sans-serif';
-  const titleW = ctx.measureText(c.title).width;
-  ctx.font = 'bold 15px system-ui, sans-serif';
-  const subW = c.sub ? ctx.measureText(c.sub).width : 0;
-  const w = Math.max(titleW, subW) + 44, h = c.sub ? 74 : 52;
-  const x = Math.max(10, Math.min(1280 - w - 10, cx - w / 2));
+  let titleSize = 31, subSize = 15;
+  const measure = () => {
+    ctx.font = 'bold ' + titleSize + 'px system-ui, sans-serif';
+    const tw = ctx.measureText(c.title).width;
+    ctx.font = 'bold ' + subSize + 'px system-ui, sans-serif';
+    return Math.max(tw, c.sub ? ctx.measureText(c.sub).width : 0) + 44;
+  };
+  let w = measure();
+  while (w > 664 && titleSize > 22) { titleSize -= 1.5; subSize = Math.max(12.5, subSize - 0.5); w = measure(); }
+  const h = c.sub ? 74 : 52;
+  const x = Math.max(10, Math.min(704 - w, cx - w / 2)); // stay on the board, never over the panel
   const y = cy - h - 34 > 48 ? cy - h - 34 : cy + 34;
   ctx.save();
   ctx.fillStyle = 'rgba(2,6,23,0.88)';
@@ -316,11 +334,11 @@ export function drawCallout(ctx, game) {
   ctx.closePath(); ctx.fill();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fef9c3';
-  ctx.font = 'bold 31px system-ui, sans-serif';
+  ctx.font = 'bold ' + titleSize + 'px system-ui, sans-serif';
   ctx.fillText(c.title, x + w / 2, y + (c.sub ? 24 : h / 2 + 1));
   if (c.sub) {
     ctx.fillStyle = '#fde68a';
-    ctx.font = 'bold 15px system-ui, sans-serif';
+    ctx.font = 'bold ' + subSize + 'px system-ui, sans-serif';
     ctx.fillText(c.sub, x + w / 2, y + 55);
   }
   ctx.restore();

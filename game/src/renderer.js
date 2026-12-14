@@ -38,6 +38,10 @@ function drawHouse(ctx, state, x, y, t) {
     ctx.fillStyle = '#451a03';
     ctx.fillText(HOUSE_LABELS[h % HOUSE_LABELS.length], px + TILE / 2, py + TILE - 6);
   }
+  if (!target) { // non-target houses sit back so units and routes own the eye
+    ctx.fillStyle = 'rgba(2,6,23,0.42)';
+    ctx.fillRect(px, py, TILE, TILE);
+  }
   if (target) {
     ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
     ctx.setLineDash([6, 4]);
@@ -75,6 +79,8 @@ function drawTerrainTile(ctx, state, x, y, t) {
   if (ch === '#') { drawHouse(ctx, state, x, y, t); return; }
   if (ch === '.') {
     const h = hash(x, y);
+    ctx.save();
+    ctx.globalAlpha = 0.42; // decorative props whisper; tactical pieces shout
     if (h % 5 === 0) { // parked motorcycle
       ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(px + 13, py + 33, 6, 0, Math.PI * 2); ctx.stroke();
@@ -102,6 +108,7 @@ function drawTerrainTile(ctx, state, x, y, t) {
       ctx.beginPath(); ctx.arc(px + 14, py + 37, 4.5, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(px + 32, py + 37, 4.5, 0, Math.PI * 2); ctx.fill();
     }
+    ctx.restore();
     return;
   }
   if (ch === '~') { // puddle: move cost 2
@@ -115,7 +122,7 @@ function drawTerrainTile(ctx, state, x, y, t) {
   } else if (ch === 'J') { // laundry lines: cover + hiding
     ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(px + 3, py + 12); ctx.lineTo(px + TILE - 3, py + 12); ctx.stroke();
-    const cols = ['#f472b6', '#38bdf8', '#facc15'];
+    const cols = ['#b76e79', '#5b8db8', '#bfa14a']; // muted laundry: cover terrain, not confetti
     cols.forEach((c, i) => {
       ctx.fillStyle = c;
       const sway = Math.sin(t * 2.4 + x + i) * 1.6;

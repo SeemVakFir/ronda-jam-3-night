@@ -106,9 +106,13 @@ function previewText(state, sel, view) {
   }
   if (hoverThief && sel && !sel.acted && inCaptureRange(sel, hoverThief)) {
     const p = hitPreview(state, sel, hoverThief, state.mode === 'ability' && sel.id === 'hansip' ? 'net' : 'basic');
-    return sel.attackName + ' → ' + hoverThief.name + ': ' + p.chance + '% hit · nerve -' + p.power + (hoverThief.nerve <= p.power ? ' · LETHAL' : '') +
-      ' (nerve ' + hoverThief.nerve + '/' + hoverThief.maxNerve + ') · ' + p.reasons.slice(1).join(', ') +
-      (p.reasons.length > 1 ? '' : 'clean shot') + '. Click to capture!';
+    const mods = p.reasons.slice(1).map((r) => r
+      .replace('marked by flashlight', 'marked').replace('flanked by ronda', 'flanked')
+      .replace('cornered in the gang', 'cornered').replace('carrying loot', 'loot')
+      .replace('blackout: lamps off', 'blackout')).join(' · ');
+    return sel.attackName + ' → ' + hoverThief.name + ': ' + p.chance + '% CAPTURE · nerve ' +
+      hoverThief.nerve + '→' + Math.max(0, hoverThief.nerve - p.power) + ' · base ' + p.reasons[0].match(/base (\d+)%/)[1] + '%' +
+      (mods ? ' · ' + mods : ' · clean shot') + '.';
   }
   if (hoverThief) {
     const target = state.targets[hoverThief.target];

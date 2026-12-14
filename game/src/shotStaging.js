@@ -16,57 +16,74 @@ function place(state, idOrName, x, y, extra = {}) {
 }
 
 const SHORT = {
-  'marked by flashlight +15': 'MARKED +15',
-  'laundry cover -25': 'LAUNDRY -25',
-  'lamp light +10': 'LIT +10',
-  'patrol-post aura +10': 'PATROL POST +10',
-  'warga awake aura +10': 'WARGA AURA +10',
-  'carrying loot +10': 'LOOT +10',
-  'rain -10': 'RAIN -10',
-  'full moon +10': 'FULL MOON +10',
-  'blackout: lamps off +0': 'BLACKOUT +0',
-  'warga trust +5': 'TRUST +5',
-  'warga asleep -5': 'ASLEEP -5',
-  'flanked by ronda +10': 'FLANK +10',
-  'cornered in the gang +10': 'CORNERED +10',
+  'marked by flashlight': 'MARKED',
+  'laundry cover': 'LAUNDRY',
+  'lamp light': 'LAMP',
+  'patrol-post aura': 'PATROL POST',
+  'warga awake aura': 'WARGA AURA',
+  'carrying loot': 'LOOT',
+  'rain': 'RAIN',
+  'full moon': 'FULL MOON',
+  'blackout: lamps off': 'BLACKOUT',
+  'warga trust': 'TRUST',
+  'warga asleep': 'ASLEEP',
+  'flanked by ronda': 'FLANK',
+  'cornered in the gang': 'CORNERED',
 };
-const shortReasons = (p) => p.reasons.slice(1).map((r) => SHORT[r] || r).join(' · ');
+// The honest equation, built from the real hitPreview reasons — base first,
+// every modifier signed, cap shown when the sum runs past it. Nothing sliced.
+function equation(p) {
+  const base = Number(p.reasons[0].match(/base (\d+)%/)[1]);
+  let sum = base, text = 'BASE ' + base;
+  const mods = p.reasons.slice(1).map((r) => {
+    const m = r.match(/^(.*?) ([+-]\d+)$/);
+    return { label: SHORT[m[1]] || m[1].toUpperCase(), v: Number(m[2]) };
+  }).sort((a, b) => (a.v < 0) - (b.v < 0)); // bonuses first, penalties last
+  for (const { label, v } of mods) {
+    sum += v;
+    text += (v < 0 ? ' − ' : ' + ') + label + ' ' + Math.abs(v);
+  }
+  return text + ' = ' + (sum === p.chance ? p.chance + '%' : sum + ' → ' + p.chance + '% CAP');
+}
 
 export function stageShot(game, shot) {
   const night = shot === 1 ? 3 : shot === 2 ? 1 : shot === 3 ? 4 : NIGHTS.length - 1;
+  // Night 4 is reached after 3 perk drafts: Ronda Kompak (flank +10) is a
+  // legal pick by then, so the cover's FLANK modifier is honestly earned.
+  if (shot === 1) { game.perks = ['ronda-kompak', 'sepatu-lari', 'kentongan-besar']; game.trust = 68; }
   const state = startNight(game, night);
   state.log = [];
   if (shot === 1) {
     // Cover, Night 4 RAIN mid-game: caught 2/5, round 6, score 1050.
-    // Three live intents on screen — Fridge LOOTING, Goat PANIC, Gas FLEE —
-    // dashed routes to the gapura, Hansip's 98% capture callout from the
-    // real hitPreview (marked + lamp + loot, rain -10, capped at 98).
+    // Three live intents — Fridge LOOTING, Goat PANIC, Gas FLEE — dashed
+    // routes to the gapura, and Hansip's capture callout from the real
+    // hitPreview: BASE 82 + MARKED 15 + FLANK 10 (Bike adjacent, Ronda
+    // Kompak drafted) − RAIN 10 = 97%, nerve 2→0. No cap, no hidden base.
     state.round = 6; state.clockMin = 3 * 60 + 35;
     state.captured = 2;
-    state.trust = 82;
     game.score = 1050;
     place(state, 'rt', 2, 3);
-    place(state, 'senter', 4, 3, { face: { x: 1, y: 0 } });
-    place(state, 'sepeda', 4, 5);
-    const hansip = place(state, 'hansip', 6, 3);
-    const gas = place(state, 'Thief Gas', 8, 3,
-      { nerve: 2, revealed: true, phase: 'flee', hasLoot: true, marked: true });
-    place(state, 'Thief Fridge', 9, 5, { nerve: 8, revealed: true, phase: 'looting' });
-    place(state, 'Thief Goat', 11, 6, { nerve: 2, revealed: true, phase: 'flee', hasLoot: true });
+    place(state, 'senter', 6, 4, { face: { x: 1, y: 0 } });
+    place(state, 'sepeda', 12, 4);
+    const hansip = place(state, 'hansip', 9, 4);
+    const goat = place(state, 'Thief Goat', 11, 4,
+      { nerve: 2, revealed: true, phase: 'flee', hasLoot: false, marked: true });
+    place(state, 'Thief Fridge', 7, 6, { nerve: 8, revealed: true, phase: 'looting' });
+    place(state, 'Thief Gas', 13, 6, { nerve: 3, revealed: true, phase: 'flee', hasLoot: true });
     place(state, 'Thief Shadow', 9, 3, { alive: false });
-    place(state, 'Thief Phone', 11, 4, { alive: false });
+    place(state, 'Thief Phone', 12, 4, { alive: false });
     state.selectedId = hansip.uid;
     state.mode = 'move';
-    state.hover = { x: gas.x, y: gas.y };
-    state.cursor = { x: gas.x, y: gas.y };
-    const p = hitPreview(state, hansip, gas);
+    state.hover = { x: goat.x, y: goat.y };
+    state.cursor = { x: goat.x, y: goat.y };
+    const p = hitPreview(state, hansip, goat);
     state.callout = {
-      x: gas.x, y: gas.y, color: '#4ade80',
-      title: p.chance + '% · NERVE -' + p.power + (gas.nerve <= p.power ? ' · LETHAL CAPTURE!' : ''),
-      sub: shortReasons(p),
+      x: goat.x, y: goat.y, color: '#4ade80',
+      title: p.chance + '% CAPTURE · NERVE ' + goat.nerve + '→' + Math.max(0, goat.nerve - p.power),
+      sub: equation(p),
     };
-    logMsg(state, 'Rain in Gang Cempaka — Fridge is looting, Goat is panicking!');
-    logMsg(state, 'Thief Gas marked in the flashlight, running for the gapura!');
+    logMsg(state, 'Rain in Gang Cempaka — Fridge is looting, Gas is bolting!');
+    logMsg(state, 'Thief Goat marked in the flashlight, panicking for the gapura!');
   } else if (shot === 2) {
     // Kentongan alarm, Night 2 teal Gang Kenanga (caught 1/4, score 450): gold radius-3 rings,
     // neighbours awake, hidden thief revealed + slowed.
@@ -95,7 +112,7 @@ export function stageShot(game, shot) {
     state.round = 9; state.clockMin = 3 * 60 + 56;
     state.captured = 3;
     game.score = 1400;
-    place(state, 'rt', 3, 3);
+    place(state, 'rt', 2, 5);
     const sari = place(state, 'senter', 5, 4, { face: { x: 1, y: 0 } });
     place(state, 'sepeda', 8, 5);
     place(state, 'hansip', 5, 5);
@@ -113,7 +130,7 @@ export function stageShot(game, shot) {
     state.callout = {
       x: laundry.x, y: laundry.y, color: '#f87171',
       title: 'MISSED — LAUNDRY COVER -25',
-      sub: 'Flashlight base ' + sari.hit + '% − 25 = ' + p.chance + '% · BLACKOUT: lamps off · PANIC',
+      sub: equation(p) + ' · PANIC',
     };
     state.previewOverride = 'BLACKOUT: lamps off. MISSED — laundry cover -25: base ' + sari.hit +
       '% → ' + p.chance + '% hit, nerve 1/' + laundry.maxNerve + ', panicking. Every miss prints why.';
@@ -134,9 +151,9 @@ export function stageShot(game, shot) {
     game.score = 3400;
     place(seeded, 'rt', 2, 3);
     place(seeded, 'senter', 4, 3, { face: { x: 1, y: 0 } });
-    place(seeded, 'sepeda', 6, 6);
-    const hansip = place(seeded, 'hansip', 7, 3);
-    const gas = place(seeded, 'Thief Gas', 9, 3,
+    place(seeded, 'sepeda', 6, 7);
+    const hansip = place(seeded, 'hansip', 8, 3);
+    const gas = place(seeded, 'Thief Gas', 9, 2,
       { nerve: 2, revealed: true, phase: 'flee', hasLoot: true, marked: true });
     place(seeded, 'Thief Goat', 11, 6, { nerve: 2, revealed: true, phase: 'flee', hasLoot: true });
     place(seeded, 'Thief Shadow', 10, 4, { hidden: true, revealed: false });
@@ -149,8 +166,8 @@ export function stageShot(game, shot) {
     const p = hitPreview(seeded, hansip, gas);
     seeded.callout = {
       x: gas.x, y: gas.y, color: '#4ade80',
-      title: 'COMBO x2 · LETHAL ' + p.chance + '%!',
-      sub: shortReasons(p) + ' · TRUST ' + seeded.trust,
+      title: 'COMBO x2 · ' + p.chance + '% CAPTURE',
+      sub: equation(p),
     };
     seeded.previewOverride = 'SEEDED GANG #247/365 — same seed, same gang. 6/12 perks drafted, ' +
       'warga trust 88 (+5), combo x2 chain, morale cascades on every capture.';

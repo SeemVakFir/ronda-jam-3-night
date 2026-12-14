@@ -48,14 +48,26 @@ export function drawToolIcon(ctx, icon, cx, cy, s, color) {
     ctx.moveTo(-s * 0.35, -s * 0.5); ctx.lineTo(0, -s * 0.5);
     ctx.moveTo(s * 0.45, -s * 0.3); ctx.lineTo(s * 0.62, -s * 0.62);
     ctx.stroke();
-  } else if (icon === 'net') { // sarung net: checkered cloth square
-    roundRect(ctx, -s * 0.75, -s * 0.75, s * 1.5, s * 1.5, s * 0.18); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-    ctx.lineWidth = Math.max(1.5, s * 0.09);
+  } else if (icon === 'net') { // sarung net: mint cloth, dark-green plaid, dark rim
+    ctx.fillStyle = '#bbf7d0';
+    roundRect(ctx, -s * 0.78, -s * 0.78, s * 1.56, s * 1.56, s * 0.16); ctx.fill();
+    ctx.save();
+    roundRect(ctx, -s * 0.78, -s * 0.78, s * 1.56, s * 1.56, s * 0.16); ctx.clip();
+    ctx.fillStyle = 'rgba(21,128,61,0.55)';
     for (let i = -1; i <= 1; i++) {
-      ctx.beginPath(); ctx.moveTo(i * s * 0.38, -s * 0.75); ctx.lineTo(i * s * 0.38, s * 0.75); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-s * 0.75, i * s * 0.38); ctx.lineTo(s * 0.75, i * s * 0.38); ctx.stroke();
+      ctx.fillRect(i * s * 0.52 - s * 0.13, -s * 0.78, s * 0.26, s * 1.56);
+      ctx.fillRect(-s * 0.78, i * s * 0.52 - s * 0.13, s * 1.56, s * 0.26);
     }
+    ctx.strokeStyle = '#14532d';
+    ctx.lineWidth = Math.max(1.6, s * 0.1);
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath(); ctx.moveTo(i * s * 0.52, -s * 0.78); ctx.lineTo(i * s * 0.52, s * 0.78); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-s * 0.78, i * s * 0.52); ctx.lineTo(s * 0.78, i * s * 0.52); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#052e16';
+    ctx.lineWidth = Math.max(2, s * 0.13);
+    roundRect(ctx, -s * 0.78, -s * 0.78, s * 1.56, s * 1.56, s * 0.16); ctx.stroke();
   } else if (icon === 'thief') { // hood + sack
     ctx.beginPath(); ctx.arc(0, -s * 0.25, s * 0.62, Math.PI, 0); ctx.lineTo(s * 0.62, s * 0.75); ctx.lineTo(-s * 0.62, s * 0.75); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#f8fafc';
@@ -188,10 +200,24 @@ export function drawUnit(ctx, unit, px, py, t, opts = {}) {
     ctx.fillStyle = unit.acted ? '#475569' : '#fb923c';
     ctx.beginPath(); ctx.arc(px + 7, py + TILE * 0.44, 3.4, 0, Math.PI * 2); ctx.fill();
   } else {
-    // hooded thief, dark clothes, loot sack on his back when carrying
-    ctx.fillStyle = '#1f2937';
-    roundRect(ctx, px - 15, bodyY - 2, 30, 28, 10); ctx.fill();
-    ctx.fillStyle = '#111827';
+    // hooded thief; the four trait thieves read apart at a glance:
+    // Fridge wide slate bulk, Goat brown + horns, Shadow slim deep violet,
+    // Phone teal + glowing screen and earbuds. Plain thieves stay charcoal.
+    const TRAIT_STYLE = {
+      heavy: { body: '#52657d', hood: '#243447', w: 39 },
+      panicAt2: { body: '#713f12', hood: '#451a03', w: 30 },
+      shadow: { body: '#2e1065', hood: '#1e1b4b', w: 25 },
+      bellDeaf: { body: '#134e4a', hood: '#042f2e', w: 30 },
+    };
+    const st = TRAIT_STYLE[unit.trait] || { body: '#1f2937', hood: '#111827', w: 30 };
+    if (unit.trait === 'panicAt2') { // goat horns curling over the hood
+      ctx.strokeStyle = '#f5f5f4'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(px - 13, bodyY - 21, 8, Math.PI * 0.7, Math.PI * 2.15); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px + 13, bodyY - 21, 8, Math.PI * 0.85, Math.PI * 2.3); ctx.stroke();
+    }
+    ctx.fillStyle = st.body;
+    roundRect(ctx, px - st.w / 2, bodyY - 2, st.w, 28, 10); ctx.fill();
+    ctx.fillStyle = st.hood;
     ctx.beginPath(); ctx.arc(px, bodyY - 12, 12.5, Math.PI * 0.95, Math.PI * 2.05); ctx.lineTo(px + 11.5, bodyY - 2); ctx.lineTo(px - 11.5, bodyY - 2); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#e7b98a';
     ctx.beginPath(); ctx.arc(px, bodyY - 11, 8.5, 0, Math.PI * 2); ctx.fill();
@@ -200,8 +226,16 @@ export function drawUnit(ctx, unit, px, py, t, opts = {}) {
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.arc(px - 3.2, bodyY - 11.5, 1.4, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(px + 3.2, bodyY - 11.5, 1.4, 0, Math.PI * 2); ctx.fill();
-    if (unit.hasLoot) drawLoot(ctx, unit.lootIcon, px + 18, bodyY + 4, 11.5);
-    else drawLoot(ctx, unit.lootIcon, px + 18, bodyY + 8, 8);
+    if (unit.trait === 'bellDeaf') { // white earbuds + wire: he cannot hear the bell
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.arc(px - 9, bodyY - 10, 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px + 9, bodyY - 10, 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(248,250,252,0.85)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(px + 9, bodyY - 8); ctx.quadraticCurveTo(px + 14, bodyY + 4, px + 17, bodyY + 10); ctx.stroke();
+    }
+    const lootS = unit.trait === 'heavy' ? 15 : unit.trait ? 13 : 11.5;
+    if (unit.hasLoot) drawLoot(ctx, unit.lootIcon, px + 19, bodyY + 4, lootS);
+    else drawLoot(ctx, unit.lootIcon, px + 19, bodyY + 7, unit.trait ? 11 : 8);
     if (unit.marked) {
       ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(px, bodyY - 2, 17, 0, Math.PI * 2); ctx.stroke();
