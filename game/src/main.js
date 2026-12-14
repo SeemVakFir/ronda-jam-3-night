@@ -1,7 +1,7 @@
 // Ronda Jam 3 — turn-based tactics in a kampung alley at 3 a.m.
 // Command the ronda (kentongan, senter, sepeda, sarung) against thieves who
-// loot the target houses and flee through the gapura. Three nights, one grid.
-import { TILE, BOARD_X, BOARD_Y, COLS, ROWS, tileCenter } from './config.js';
+// loot the target houses and flee through the gapura. Seven nights, one grid.
+import { TILE, BOARD_X, BOARD_Y, COLS, ROWS, tileCenter, TRAIT_INFO } from './config.js';
 import { moveRange, coneTiles, tilesInRadius, manhattan, key } from './pathfinding.js';
 import {
   createGame, startNight, selectedUnit, rondaUnits, thiefUnits,
@@ -115,7 +115,8 @@ function previewText(state, sel, view) {
       ? 'fleeing to the gapura' + (hoverThief.hasLoot ? ' with the ' + hoverThief.lootName : '')
       : hoverThief.phase === 'looting' ? 'looting ' + target.label + ' right now!'
       : 'sneaking toward ' + target.label + ' (' + target.loot + ')';
-    return hoverThief.name + ' — nerve ' + hoverThief.nerve + '/' + hoverThief.maxNerve + ', move ' + hoverThief.move + ', ' + intent + '.';
+    return hoverThief.name + ' — nerve ' + hoverThief.nerve + '/' + hoverThief.maxNerve + ', move ' + hoverThief.move + ', ' + intent + '.' +
+      (hoverThief.trait ? ' ' + TRAIT_INFO[hoverThief.trait] : '');
   }
   if (state.mode === 'ability') return '★ ' + sel.ability + ': ' + sel.abilityText + (sel.id === 'senter' || sel.id === 'hansip' ? ' Click a tile to aim.' : ' Click ABILITY again / press 3 to fire.');
   if (state.mode === 'attack') return '🎯 Capture mode: click a thief inside the red ring (range ' + sel.range + '). Hover first to preview the odds.';
@@ -246,14 +247,15 @@ function handleButton(id) {
 
 function advanceScreen() {
   if (game.screen === 'title') {
-    game.score = 0;
+    game.score = 0; game.totalEscaped = 0; game.ending = null; game.ngPlus = false;
     startNight(game, 0);
   } else if (game.screen === 'nightWin') {
     startNight(game, game.nightIndex + 1);
   } else if (game.screen === 'nightLose') {
     startNight(game, game.nightIndex);
   } else if (game.screen === 'campaignWin') {
-    game.score = 0;
+    // NG+ nightmare: same seven nights, thieves nerve +2 / move +1 (cap 5).
+    game.score = 0; game.totalEscaped = 0; game.ending = null; game.ngPlus = true;
     startNight(game, 0);
   }
   animQueue = []; currentAnim = null; activeThiefId = null;
@@ -320,6 +322,8 @@ function frame(now) {
     state.effects = state.effects.filter((f) => (f.t += dt) < 0.9);
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 14);
     if (state.banner) state.bannerT += dt;
+    // scripted-event banners are transient; end screens keep theirs
+    if (game.screen === 'play' && state.banner && state.bannerT > 2.4) state.banner = null;
   }
   ctx.fillStyle = '#0a1128';
   ctx.fillRect(0, 0, 1280, 512);

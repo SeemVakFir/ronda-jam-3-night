@@ -3,7 +3,7 @@
 // move / capture / ability overlays that must never hide the board.
 import { COLS, ROWS, TILE, BOARD_X, BOARD_Y, tileCenter } from './config.js';
 import { drawUnit, roundRect } from './unitArt.js';
-import { lampTiles } from './state.js';
+import { lampTiles, postTiles } from './state.js';
 
 const ROOFS = ['#b45309', '#9a3412', '#7c2d12', '#a16207', '#854d0e'];
 const WALLS = ['#fde68a', '#fef3c7', '#fcd34d', '#fde2b8', '#f5d0a9'];
@@ -123,7 +123,17 @@ function drawTerrainTile(ctx, state, x, y, t) {
     ctx.font = 'bold 9px system-ui, sans-serif'; ctx.textAlign = 'center';
     ctx.fillStyle = '#fbcfe8';
     ctx.fillText('LAUNDRY', px + TILE / 2, py + TILE - 7);
-  } else if (ch === 'L') { // street lamp
+  } else if (ch === 'L') { // street lamp (dead on a blackout night)
+    if (state.modifier === 'blackout') {
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(px + TILE / 2, py + TILE - 4); ctx.lineTo(px + TILE / 2, py + 14); ctx.stroke();
+      ctx.fillStyle = '#475569';
+      ctx.beginPath(); ctx.arc(px + TILE / 2, py + 12, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = 'bold 8px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('LAMP OFF', px + TILE / 2, py + TILE - 6);
+      return;
+    }
     const grad = ctx.createRadialGradient(px + TILE / 2, py + 16, 2, px + TILE / 2, py + 16, TILE * 1.9);
     grad.addColorStop(0, 'rgba(253,224,71,0.34)');
     grad.addColorStop(1, 'rgba(253,224,71,0)');
@@ -201,14 +211,44 @@ export function drawBoard(ctx, game, view, t) {
     ctx.fillText('🎯 TARGET', px + TILE / 2, pillY + 7);
   }
 
-  // lamp light pools sit above tiles, below overlays
-  for (const l of lampTiles(state)) {
+  // lamp light pools sit above tiles, below overlays (none in a blackout)
+  for (const l of state.modifier === 'blackout' ? [] : lampTiles(state)) {
     const c = tileCenter(l.x, l.y);
     const grad = ctx.createRadialGradient(c.px, c.py, 4, c.px, c.py, TILE * 2.1);
     grad.addColorStop(0, 'rgba(253,224,71,0.13)');
     grad.addColorStop(1, 'rgba(253,224,71,0)');
     ctx.fillStyle = grad;
     ctx.fillRect(c.px - TILE * 2.1, c.py - TILE * 2.1, TILE * 4.2, TILE * 4.2);
+  }
+
+  // night-modifier atmosphere: rain streaks, blackout dark, moonlight, warga aura
+  if (state.modifier === 'rain') {
+    ctx.strokeStyle = 'rgba(147,197,253,0.55)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < 90; i++) {
+      const rx = BOARD_X + ((i * 73 + Math.floor(t * 260)) % (COLS * TILE));
+      const ry = BOARD_Y + ((i * 41 + Math.floor(t * 420)) % (ROWS * TILE));
+      ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + 11);
+    }
+    ctx.stroke();
+  } else if (state.modifier === 'blackout') {
+    ctx.fillStyle = 'rgba(2,6,23,0.34)';
+    ctx.fillRect(BOARD_X, BOARD_Y, COLS * TILE, ROWS * TILE);
+  } else if (state.modifier === 'fullMoon') {
+    ctx.fillStyle = 'rgba(226,232,240,0.10)';
+    ctx.fillRect(BOARD_X, BOARD_Y, COLS * TILE, ROWS * TILE);
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath(); ctx.arc(BOARD_X + COLS * TILE - 26, BOARD_Y + 24, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(254,249,195,0.25)';
+    ctx.beginPath(); ctx.arc(BOARD_X + COLS * TILE - 26, BOARD_Y + 24, 24, 0, Math.PI * 2); ctx.fill();
+  } else if (state.modifier === 'wargaAwake') {
+    for (const p of postTiles(state)) {
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+        if (Math.abs(x - p.x) + Math.abs(y - p.y) <= 2 && state.map[y][x] !== '#') {
+          overlayTile(ctx, x, y, 'rgba(250,204,21,0.20)', 'rgba(250,204,21,0.55)');
+        }
+      }
+    }
   }
 
   // Bu Sari's resting flashlight cone
@@ -315,7 +355,7 @@ export function drawBoard(ctx, game, view, t) {
   for (const unit of sorted) {
     if (unit.side !== 'maling' || !unit.revealed || unit.phase !== 'flee') continue;
     const c = tileCenter(unit.x, unit.y);
-    const label = unit.nerve <= 1 ? 'PANIC \u2192 GAPURA' : '\u2192 GAPURA';
+    const label = unit.nerve <= (unit.trait === 'panicAt2' ? 2 : 1) ? 'PANIC \u2192 GAPURA' : '\u2192 GAPURA';
     ctx.font = 'bold 11px system-ui, sans-serif';
     const w = ctx.measureText(label).width + 16;
     const x = Math.max(10, Math.min(700 - w, c.px - w / 2)), y = c.py + 24;

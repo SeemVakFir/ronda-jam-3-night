@@ -1,6 +1,16 @@
 // HUD for Ronda Jam 3: top bar, turn-order strip, objective, selected-unit
 // card with move/range/ability, hit preview, event log, and end screens.
-import { PANEL_X, MAX_ROUNDS, FOOTER_Y } from './config.js';
+import { PANEL_X, MAX_ROUNDS, FOOTER_Y, NIGHTS, MODIFIER_INFO, EVENT_INFO } from './config.js';
+
+// Campaign scale, counted from the data — never hardcoded.
+export const SCALE = {
+  nights: NIGHTS.length,
+  thieves: NIGHTS.reduce((a, n) => a + n.thieves.length, 0),
+  types: new Set(NIGHTS.flatMap((n) => n.thieves.map((t) => t.name))).size,
+  modifiers: 5 + Object.keys(MODIFIER_INFO).length, // 5 base hit reasons + night modifiers
+  events: Object.keys(EVENT_INFO).length,
+  endings: 3,
+};
 import { drawToolIcon, roundRect } from './unitArt.js';
 import { turnOrder, clockText, thiefUnits } from './state.js';
 
@@ -54,7 +64,7 @@ export function drawTopBar(ctx, game) {
   ctx.fillStyle = '#e2e8f0';
   ctx.font = 'bold 14px system-ui, sans-serif';
   const gang = state.def.name.split('—')[1].split(',')[0].trim().toUpperCase();
-  ctx.fillText('NIGHT ' + (game.nightIndex + 1) + '/3 · ' + gang, 252, 23);
+  ctx.fillText('NIGHT ' + (game.nightIndex + 1) + '/' + SCALE.nights + ' · ' + gang + (game.ngPlus ? ' · NG+ NIGHTMARE' : ''), 252, 23);
   ctx.font = 'bold 15px system-ui, sans-serif';
   ctx.fillStyle = '#fde68a';
   ctx.fillText('🕒 ' + clockText(state), 520, 23);
@@ -137,7 +147,7 @@ export function drawSidePanel(ctx, game, view) {
     ctx.fillText('🎯 RANGE ' + sel.range, x + 196, 226);
     ctx.fillStyle = '#fdba74';
     ctx.font = 'bold 13px system-ui, sans-serif';
-    ctx.fillText('⚔ ' + sel.attackName + ' nerve-' + sel.power + ' · ' + sel.hit + '%', x + 318, 226);
+    ctx.fillText('⚔ ' + sel.role + ' nerve-' + sel.power + ' · base ' + sel.hit + '%', x + 318, 226);
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '13px system-ui, sans-serif';
     wrapText(ctx, '★ ' + sel.ability + ': ' + sel.abilityText, x + 88, 248, w - 104, 17, 2);
@@ -197,7 +207,7 @@ export function drawBanner(ctx, game, t) {
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 19px system-ui, sans-serif';
   const sub = game.screen === 'campaignWin'
-    ? 'Three nights, alley safe. Final score ★ ' + game.score + ' — press Enter to play again'
+    ? (game.ending ? game.ending.text + ' ' : '') + 'Final score ★ ' + game.score + ' — Enter: NG+ NIGHTMARE (nerve +2, move +1)'
     : game.screen === 'nightWin'
       ? 'Score ★ ' + game.score + ' — press Enter for the next night'
       : game.screen === 'nightLose'
@@ -218,7 +228,7 @@ export function drawTitle(ctx, game, t) {
   ctx.fillText('RONDA JAM 3', 640, 108);
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 24px system-ui, sans-serif';
-  ctx.fillText('4 kampung units · 3 nights · 3 maps · 11 named thieves · 12 rounds to dawn', 640, 152);
+  ctx.fillText('4 kampung units · ' + SCALE.nights + ' nights · ' + SCALE.nights + ' maps · ' + SCALE.thieves + ' thieves · ' + SCALE.types + ' thief types · ' + MAX_ROUNDS + ' rounds to dawn', 640, 152);
   ctx.font = '17px system-ui, sans-serif';
   ctx.fillStyle = '#cbd5e1';
   const lines = [
@@ -226,6 +236,7 @@ export function drawTitle(ctx, game, t) {
     'Pak RT (kentongan drum), Bu Sari (flashlight), Bang Dedi (bike), Pak Hansip (sarung net).',
     'Thieves sneak to the 🎯 target houses, loot them, and flee through the gapura.',
     'Blue tiles = move · red ring = capture range · laundry hides thieves — light finds them.',
+    SCALE.modifiers + ' named hit modifiers · ' + SCALE.events + ' scripted events · ' + SCALE.endings + ' graded endings · NG+ nightmare after the finale.',
   ];
   lines.forEach((line, i) => ctx.fillText(line, 640, 196 + i * 26));
   // the four classes in a row
@@ -253,7 +264,7 @@ export function drawFooter(ctx) {
   ctx.fillStyle = '#f59e0b';
   ctx.fillRect(0, FOOTER_Y, 1280, 2);
   ctx.fillStyle = '#fde68a';
-  const footer = '3 NIGHTS \u00b7 3 KAMPUNG MAPS \u00b7 11 NAMED THIEVES \u00b7 12 ROUNDS TO DAWN \u00b7 5 NAMED HIT MODIFIERS \u00b7 KENTONGAN \u00b7 FLASHLIGHT \u00b7 SARUNG NET';
+  const footer = SCALE.nights + ' NIGHTS \u00b7 ' + SCALE.nights + ' MAPS \u00b7 ' + SCALE.types + ' THIEF TYPES \u00b7 ' + SCALE.modifiers + ' MODIFIERS \u00b7 ' + SCALE.events + ' EVENTS \u00b7 ' + SCALE.endings + ' ENDINGS \u00b7 NG+ \u00b7 KENTONGAN \u00b7 FLASHLIGHT \u00b7 SARUNG NET';
   let footerSize = 15;
   ctx.font = 'bold ' + footerSize + 'px system-ui, sans-serif';
   while (ctx.measureText(footer).width > 1248 && footerSize > 10) {

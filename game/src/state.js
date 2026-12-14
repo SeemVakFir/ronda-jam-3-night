@@ -1,5 +1,5 @@
 // Game state for Ronda Jam 3: building a night, turn order, reveal rules, win/lose.
-import { NIGHTS, RONDA_TEMPLATES, MAX_ROUNDS } from './config.js';
+import { NIGHTS, RONDA_TEMPLATES, MAX_ROUNDS, MODIFIER_INFO, EVENT_INFO } from './config.js';
 import { manhattan, terrainAt } from './pathfinding.js';
 
 let uid = 1;
@@ -9,6 +9,9 @@ export function createGame() {
     screen: 'title', // title | play | nightWin | nightLose | campaignWin
     nightIndex: 0,
     score: 0,
+    totalEscaped: 0, // across won nights, for the graded campaign ending
+    ending: null,
+    ngPlus: false, // New Game+ nightmare: thieves nerve +2, move +1 (cap 5)
     muted: false,
     state: null,
   };
@@ -31,8 +34,10 @@ export function startNight(game, nightIndex) {
     units.push({
       uid: uid++, side: 'maling', name: t.name, role: 'Thief', icon: 'thief',
       lootIcon: t.lootIcon, color: '#ef4444', dark: '#450a0a',
-      x: t.x, y: t.y, px: 0, py: 0, move: t.move, range: 1, power: 0, hit: 0,
-      nerve: t.nerve, maxNerve: t.nerve, target: t.target,
+      x: t.x, y: t.y, px: 0, py: 0,
+      move: game.ngPlus ? Math.min(5, t.move + 1) : t.move, range: 1, power: 0, hit: 0,
+      nerve: t.nerve + (game.ngPlus ? 2 : 0), maxNerve: t.nerve + (game.ngPlus ? 2 : 0),
+      target: t.target, trait: t.trait,
       phase: 'toTarget', hasLoot: false, lootName: def.targets[t.target].loot,
       hidden: !!t.hidden, revealed: !t.hidden, marked: false,
       slow: 0, immobilized: 0, distractedTo: null, face: { x: -1, y: 0 }, alive: true,
@@ -44,11 +49,14 @@ export function startNight(game, nightIndex) {
     hover: null, cursor: { x: units[0].x, y: units[0].y },
     captured: 0, escaped: 0, log: [], floaters: [], effects: [],
     banner: null, bannerT: 0, shake: 0, clockMin: 3 * 60,
+    modifier: def.modifier || null, eventFired: false, ended: false,
   };
   game.state = state;
   game.nightIndex = nightIndex;
   game.screen = 'play';
   logMsg(state, def.intro);
+  if (state.modifier) logMsg(state, '⚠ ' + MODIFIER_INFO[state.modifier].label + ' — ' + MODIFIER_INFO[state.modifier].text);
+  if (game.ngPlus) logMsg(state, 'NG+ NIGHTMARE — every thief nerve +2, move +1.');
   logMsg(state, 'Click a ronda, blue tiles = move, red ring = capture range.');
   refreshReveal(state);
   return state;
@@ -83,13 +91,30 @@ export function clockText(state) {
 // Bu Sari's flashlight radius, a street lamp, the kentongan alarm, or a mark.
 export function refreshReveal(state) {
   const senter = state.units.find((u) => u.id === 'senter');
+  const torchR = state.modifier === 'rain' ? 2 : 3; // rain shrinks the beam
+  const lampsOn = state.modifier !== 'blackout';
   for (const thief of thiefUnits(state)) {
-    if (!thief.hidden || thief.marked) { thief.revealed = true; continue; }
-    const nearLamp = lampTiles(state).some((l) => manhattan(l, thief) <= 2);
-    const inTorch = senter && manhattan(senter, thief) <= 3;
+    if (thief.marked || thief.exposed) { thief.revealed = true; continue; }
+    const nearLamp = lampsOn && lampTiles(state).some((l) => manhattan(l, thief) <= 2);
+    const inTorch = senter && manhattan(senter, thief) <= torchR;
+    const nearPost = state.modifier === 'wargaAwake' &&
+      postTiles(state).some((p) => manhattan(p, thief) <= 2);
+    if (thief.trait === 'shadow') {
+      // Shadow stays hidden anywhere — only light (or the warga) finds him.
+      thief.revealed = !!(nearLamp || inTorch || nearPost);
+      continue;
+    }
+    if (!thief.hidden) { thief.revealed = true; continue; }
     const onLaundry = terrainAt(state, thief.x, thief.y) === 'J';
-    thief.revealed = !onLaundry || nearLamp || inTorch;
+    const moonlit = state.modifier === 'fullMoon';
+    thief.revealed = !onLaundry || nearLamp || inTorch || moonlit || nearPost;
   }
+}
+
+export function postTiles(state) {
+  const tiles = [];
+  state.map.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'P') tiles.push({ x, y }); }));
+  return tiles;
 }
 
 let lampCache = null;
@@ -111,6 +136,7 @@ export function beginPlayerRound(state) {
     u.acted = false;
     if (u.cooldown > 0) u.cooldown -= 1;
   }
+  fireScriptedEvent(state);
   const first = rondaUnits(state).find((u) => !u.moved || !u.acted);
   if (first) state.selectedId = first.uid;
   state.mode = 'move';
@@ -118,22 +144,63 @@ export function beginPlayerRound(state) {
   logMsg(state, 'Round ' + state.round + ' — ' + clockText(state) + '. Patrol turn!');
 }
 
+// One scripted event per late night, fired once at its round: a dog, the
+// warga, kopi, or a wall of flashlights. Always visible in log + banner.
+function fireScriptedEvent(state) {
+  const ev = state.def.event;
+  if (!ev || state.eventFired || state.round < ev.round) return;
+  state.eventFired = true;
+  const thieves = thiefUnits(state);
+  if (ev.type === 'dog') {
+    for (const t of thieves) { t.hidden = false; t.exposed = true; t.revealed = true; }
+    state.banner = '🐕 THE DOG BARKS — ALL THIEVES REVEALED!';
+  } else if (ev.type === 'wargaSlow') {
+    for (const t of thieves) if (t.trait !== 'heavy') t.slow = Math.max(t.slow, 2);
+    state.banner = '🍳 IBU-IBU BANGUN — ALL THIEVES SLOWED!';
+  } else if (ev.type === 'kopi') {
+    for (const u of rondaUnits(state)) u.cooldown = 0;
+    state.banner = '☕ KOPI TUBRUK — COOLDOWNS RESET!';
+  } else if (ev.type === 'markAll') {
+    for (const t of thieves) { t.hidden = false; t.exposed = true; t.marked = true; t.revealed = true; }
+    state.banner = '🔦 WARGA FLASHLIGHTS — ALL THIEVES MARKED!';
+  }
+  state.bannerT = 0;
+  logMsg(state, '★ EVENT: ' + EVENT_INFO[ev.type]);
+  for (const t of thieves) addFloater(state, t.x, t.y - 0.6, '!', '#fde047');
+  refreshReveal(state);
+}
+
 export function checkNightEnd(game) {
   const state = game.state;
+  if (state.ended) return true; // counted once — no double bonus/escapes
   const total = state.def.thieves.length;
   if (state.escaped >= 2) {
+    state.ended = true;
     game.screen = 'nightLose';
     state.banner = 'TWO THIEVES ESCAPED!';
     return true;
   }
   if (state.captured + state.escaped >= total) {
+    state.ended = true;
     const bonus = Math.max(0, (MAX_ROUNDS - state.round) * 40);
     game.score += bonus + (state.escaped === 0 ? 250 : 0);
-    game.screen = game.nightIndex >= NIGHTS.length - 1 ? 'campaignWin' : 'nightWin';
-    state.banner = state.escaped === 0 ? 'ALL THIEVES CAUGHT!' : 'ALLEY SAFE (1 escaped)';
+    game.totalEscaped += state.escaped;
+    if (game.nightIndex >= NIGHTS.length - 1) {
+      game.screen = 'campaignWin';
+      game.ending = game.totalEscaped === 0
+        ? { tier: 'LEGEND OF THE GANG', text: 'Zero escapes in ' + NIGHTS.length + ' nights. The kampung sleeps safe.' }
+        : game.totalEscaped <= 2
+          ? { tier: 'ALLEY SAFE', text: game.totalEscaped + ' thief slipped away, but the gang is safe.' }
+          : { tier: 'PYRRHIC DAWN', text: game.totalEscaped + ' escapes — the ronda held, barely.' };
+      state.banner = 'NIGHT ' + NIGHTS.length + '/' + NIGHTS.length + ' CLEARED — ' + game.ending.tier + '!';
+    } else {
+      game.screen = 'nightWin';
+      state.banner = state.escaped === 0 ? 'ALL THIEVES CAUGHT!' : 'ALLEY SAFE (1 escaped)';
+    }
     return true;
   }
   if (state.round > MAX_ROUNDS) {
+    state.ended = true;
     game.screen = 'nightLose';
     state.banner = 'DAWN! Thieves vanish in morning light.';
     return true;

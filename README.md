@@ -1,4 +1,4 @@
-# RONDA JAM 3 — 4 kampung units, 3 nights, 3 maps, 11 named thieves: kentongan, flashlight cone & sarung net, 12 rounds to dawn, 5 named hit modifiers
+# RONDA JAM 3 — 7 nights, 7 kampung maps, 10 thief types, 9 named modifiers: strip -25 laundry cover, stack +15 flashlight mark, nerve-2 sarung net — thieves loot, panic & shove for the gapura, 2 escapes lose
 
 [![make.fun](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600)
 [![peringkat](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/SeemVakFir/ronda-jam-3-night/rank.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600)
@@ -8,14 +8,22 @@ A turn-based tactics game for the [make.fun "Make the best turn-based tactics ga
 
 ## The 3 a.m. patrol
 
-3 a.m. in an Indonesian kampung. Thieves slip down the alley (*gang*) toward the gold-marked target houses — a gas canister here, laundry jeans there — loot them, and flee through the red *gapura* gate. You command the neighbourhood night patrol, the *ronda*: four units, each with a move range (blue tiles), a capture range (red ring), and an ability that combines with the others.
+3 a.m. in an Indonesian kampung. Thieves slip down the alley (*gang*) toward the gold-marked target houses — a gas canister here, a whole fridge there — loot them, and flee through the red *gapura* gate. You command the neighbourhood night patrol, the *ronda*: four units, each with a move range (blue tiles), a capture range (red ring), and an ability that combines with the others.
 
 - **Pak RT — Drum (kentongan)** (move 3, range 1): the bamboo alarm drum. *Kentongan Alarm* reveals, slows and rattles every thief within radius 3 — the neighbours wake up.
 - **Bu Sari — Flashlight (senter)** (move 4, range 3): her flashlight cone reveals thieves hiding in the laundry lines (*jemuran*) and marks them (+15% for everyone to hit).
 - **Bang Dedi — Bike (sepeda)** (move 6, range 1): fastest wheels in the kampung. *Bell Bait* baits thieves toward the bike bell.
 - **Pak Hansip — Net (sarung)** (move 3, range 2): a thrown sarong is a net — nerve -2 and the thief cannot move.
 
-Capture is nerve damage: break a thief's nerve and he is caught. Every capture previews its odds before you commit, with 5 named hit modifiers — laundry cover -25, lamp light +10, marked by flashlight +15, patrol-post aura +10, carrying loot +10 — so a miss always explains itself. Terrain changes the plan: puddles cost 2 move, laundry hides thieves, lamps light them up, the patrol-post aura sharpens aim. Thieves shove past your units (bumped — lose a move), panic at low nerve, and two escapes (or dawn at round 12) ends the night. Three nights — Gang Melati, Gang Kenanga, Gang Buntu on Friday night — each a new map that ends, against 11 named thieves in all (3, then 4, then 4).
+Capture is nerve damage: break a thief's nerve and he is caught. Every capture previews its odds before you commit, with 9 named hit modifiers — laundry cover -25, lamp light +10, marked by flashlight +15, patrol-post aura +10, carrying loot +10, rain -10, blackout lamps off +0, full moon +10, warga awake aura +10 — so a miss always explains itself. Terrain changes the plan: puddles cost 2 move, laundry hides thieves, lamps light them up, the patrol-post aura sharpens aim. Thieves shove past your units (bumped — lose a move), panic at low nerve, and two escapes (or dawn at round 12) ends the night.
+
+## Seven nights, ten thief types
+
+Seven nights, seven kampung maps, 31 thieves in all (3, then 4, 4, then 5 a night): Gang Melati, Gang Kenanga, Gang Buntu on Friday night, then Gang Cempaka in the rain, Gang Flamboyan in a blackout, Gang Kamboja under a full moon, and Gang Kenari with the whole warga awake. Each late night carries one named night modifier (rain: every capture -10 and the flashlight reveal shrinks; blackout: lamps give no light and no reveal; full moon: every capture +10 and moonlight reveals laundry hiders; warga awake: the patrol-post aura reaches 2 tiles and reveals hiders) and one scripted event (a kampung dog reveals everyone, ibu-ibu with pots and pans slow everyone, kopi tubruk resets every cooldown, warga flashlights mark everyone).
+
+Ten thief types: Gas, Laundry, Chicken, Battery, Sandals and Cash — plus four with real traits. **Thief Fridge** (nerve 8, move 2) is too heavy to slow or net. **Thief Shadow** stays hidden anywhere, not just in laundry, until light finds him. **Thief Goat** is skittish and panics at nerve 2 instead of 1. **Thief Phone** (move 5) has his earbuds in and cannot hear the bike bell.
+
+Finish all seven nights for one of 3 graded endings, counted from your total escapes: **Legend of the Gang** (0 escapes), **Alley Safe** (1-2), or **Pyrrhic Dawn** (3+). Then press Enter for **NG+ Nightmare**: the same seven nights with every thief at nerve +2 and move +1 (cap 5).
 
 ## Controls
 

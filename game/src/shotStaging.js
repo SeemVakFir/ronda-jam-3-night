@@ -1,9 +1,11 @@
 // Deterministic screenshot staging (?shot=1..4): real game states, posed so
 // each frame shows the grid, move + capture ranges, turn order and thieves.
 // Cover is mid-game (caught 2/3, round 6), the giant callout numbers come
-// from the real hitPreview, shot 3 explains a laundry-cover miss, and shot 4
-// is the third night cleared.
-import { startNight, logMsg } from './state.js';
+// from the real hitPreview, shot 2 is the kentongan alarm mid-game, shot 3
+// explains a laundry-cover miss on the blackout night, and shot 4 is the
+// seventh night cleared with its graded ending.
+import { startNight, logMsg, checkNightEnd } from './state.js';
+import { NIGHTS } from './config.js';
 import { hitPreview } from './combat.js';
 
 function place(state, idOrName, x, y, extra = {}) {
@@ -14,16 +16,20 @@ function place(state, idOrName, x, y, extra = {}) {
 }
 
 const SHORT = {
-  'marked by flashlight +15': 'Marked +15',
-  'laundry cover -25': 'Laundry -25',
-  'lamp light +10': 'Lamp +10',
-  'patrol-post aura +10': 'Patrol post +10',
-  'carrying loot +10': 'Loot +10',
+  'marked by flashlight +15': 'MARKED +15',
+  'laundry cover -25': 'LAUNDRY -25',
+  'lamp light +10': 'LIT +10',
+  'patrol-post aura +10': 'PATROL POST +10',
+  'warga awake aura +10': 'WARGA AURA +10',
+  'carrying loot +10': 'LOOT +10',
+  'rain -10': 'RAIN -10',
+  'full moon +10': 'FULL MOON +10',
+  'blackout: lamps off +0': 'BLACKOUT +0',
 };
 const shortReasons = (p) => p.reasons.slice(1).map((r) => SHORT[r] || r).join(' · ');
 
 export function stageShot(game, shot) {
-  const night = shot === 3 ? 1 : shot === 4 ? 2 : 0;
+  const night = shot === 3 ? 4 : shot === 4 ? NIGHTS.length - 1 : 0;
   const state = startNight(game, night);
   state.log = [];
   if (shot === 1) {
@@ -54,70 +60,76 @@ export function stageShot(game, shot) {
     logMsg(state, 'Thief Chicken CAUGHT by Pak Hansip — loot recovered!');
     logMsg(state, 'Last thief marked in the flashlight, running for the gapura!');
   } else if (shot === 2) {
-    // Kentongan alarm: gold radius-3 rings, neighbours awake, hidden thief
-    // revealed + slowed. Effect timed young so the rings are up in frame.
+    // Kentongan alarm mid-game (caught 1/3, score 450): gold radius-3 rings,
+    // neighbours awake, hidden thief revealed + slowed.
     state.round = 4; state.clockMin = 3 * 60 + 21;
+    state.captured = 1;
+    game.score = 450;
     const rt = place(state, 'rt', 6, 3);
     place(state, 'senter', 5, 4, { face: { x: 1, y: 0 } });
     place(state, 'sepeda', 4, 6);
     place(state, 'hansip', 7, 6);
     place(state, 'Thief Gas', 8, 2, { nerve: 3, revealed: true, slow: 2 });
     place(state, 'Thief Laundry', 7, 4, { hidden: false, revealed: true, marked: true, slow: 2, nerve: 3 });
-    place(state, 'Thief Chicken', 9, 5, { nerve: 4, revealed: true, slow: 2 });
+    place(state, 'Thief Chicken', 9, 5, { alive: false }); // already caught
     state.selectedId = rt.uid;
     state.mode = 'ability';
     state.effects.push({ type: 'alarm', x: 6, y: 3, r: 3, t: 0.12 });
     state.floaters.push({ x: 6, y: 2.2, text: 'TOK TOK TOK!', color: '#fbbf24', t: 0.05 });
-    state.previewOverride = 'Kentongan Alarm radius 3: every thief inside is revealed, slowed (move -2) and nerve -1. Neighbours wake up!';
-    logMsg(state, 'TOK TOK TOK! Kentongan alarm — 3 thieves slowed, neighbours awake!');
+    state.previewOverride = 'Kentongan Alarm radius 3: every thief inside is revealed, slowed (move -2) and nerve -1. Neighbours wake up! Caught 1/3.';
+    logMsg(state, 'TOK TOK TOK! Kentongan alarm — 2 thieves slowed, neighbours awake!');
     logMsg(state, 'Thief Laundry revealed in the laundry lines!');
   } else if (shot === 3) {
-    // Night 2, round 9, caught 3/4: the miss explains itself. Bu Sari's beam
-    // into the laundry lines is 92 - 25 = 67% and it missed; the thief is at
-    // nerve 1, panicking toward the gapura.
+    // Night 5 BLACKOUT, round 9, caught 3/5: the miss explains itself.
+    // Bu Sari's beam into the laundry is base 92 - 25 = 67% and the dead
+    // lamp beside him gives no +10 — blackout. Nerve 1, panicking.
     state.round = 9; state.clockMin = 3 * 60 + 56;
     state.captured = 3;
-    game.score = 1050;
+    game.score = 1400;
     place(state, 'rt', 3, 3);
     const sari = place(state, 'senter', 5, 4, { face: { x: 1, y: 0 } });
     place(state, 'sepeda', 8, 5);
     place(state, 'hansip', 5, 5);
-    const sandals = place(state, 'Thief Sandals', 7, 4,
+    const laundry = place(state, 'Thief Laundry', 7, 4,
       { nerve: 1, hidden: true, revealed: true, phase: 'flee' });
-    place(state, 'Thief Chicken', 11, 1, { alive: false });
-    place(state, 'Thief Battery', 9, 5, { alive: false });
-    place(state, 'Thief Gas', 13, 7, { alive: false });
+    place(state, 'Thief Shadow', 9, 1, { hidden: true, revealed: false });
+    place(state, 'Thief Phone', 13, 5, { alive: false });
+    place(state, 'Thief Fridge', 10, 6, { alive: false });
+    place(state, 'Thief Cash', 13, 1, { alive: false });
     state.selectedId = sari.uid;
     state.mode = 'attack';
-    state.hover = { x: sandals.x, y: sandals.y };
-    state.cursor = { x: sandals.x, y: sandals.y };
-    const p = hitPreview(state, sari, sandals);
+    state.hover = { x: laundry.x, y: laundry.y };
+    state.cursor = { x: laundry.x, y: laundry.y };
+    const p = hitPreview(state, sari, laundry);
     state.callout = {
-      x: sandals.x, y: sandals.y, color: '#f87171',
+      x: laundry.x, y: laundry.y, color: '#f87171',
       title: 'MISSED — LAUNDRY COVER -25',
-      sub: 'Flashlight ' + sari.hit + '% − 25 = ' + p.chance + '% · nerve 1 · PANIC',
+      sub: 'Flashlight base ' + sari.hit + '% − 25 = ' + p.chance + '% · BLACKOUT: lamps off · PANIC',
     };
-    state.previewOverride = 'MISSED — laundry cover -25: Flashlight Beam ' + sari.hit +
-      '% → ' + p.chance + '% hit. Thief Sandals nerve 1/' + sandals.maxNerve +
-      ', panicking for the gapura. Every miss prints why.';
-    logMsg(state, 'Bu Sari misses Thief Sandals — laundry lines hid him!');
-    logMsg(state, 'Thief Sandals panics and runs for the gapura!');
+    state.previewOverride = 'BLACKOUT: lamps off. MISSED — laundry cover -25: base ' + sari.hit +
+      '% → ' + p.chance + '% hit, nerve 1/' + laundry.maxNerve + ', panicking. Every miss prints why.';
+    logMsg(state, 'Bu Sari misses Thief Laundry — laundry lines hid him!');
+    logMsg(state, 'Blackout: the dead lamp gives no light. Thief Shadow is still out there...');
   } else if (shot === 4) {
-    // Night 3 cleared: all four caught, campaign banner over the grid.
+    // Night 7 cleared, zero escapes all campaign: the graded ending banner
+    // comes from the real checkNightEnd, not from staging text.
     state.round = 10; state.clockMin = 4 * 60 + 3;
-    state.captured = 4;
-    game.score = 3950;
+    state.captured = state.def.thieves.length;
+    state.escaped = 0;
+    game.totalEscaped = 0;
+    game.score = 5200;
     place(state, 'rt', 4, 6);
-    place(state, 'senter', 5, 6, { face: { x: 1, y: 0 } });
-    place(state, 'sepeda', 6, 7);
-    place(state, 'hansip', 7, 6);
+    place(state, 'senter', 6, 6, { face: { x: 1, y: 0 } });
+    place(state, 'sepeda', 8, 6);
+    place(state, 'hansip', 9, 6);
     for (const thief of state.units.filter((u) => u.side === 'maling')) thief.alive = false;
-    game.screen = 'campaignWin';
-    state.banner = 'NIGHT 3/3 CLEARED — ALL THIEVES CAUGHT!';
+    checkNightEnd(game);
     state.bannerT = 1;
     state.floaters.push({ x: 5.5, y: 5.4, text: 'ALLEY SAFE!', color: '#4ade80', t: 0.05 });
-    state.previewOverride = 'Night 3/3 cleared — 11 named thieves across 3 nights, 3 maps. Alley safe.';
-    logMsg(state, 'All four thieves caught. Three nights, alley safe — coffee time.');
+    const totalThieves = NIGHTS.reduce((a, n) => a + n.thieves.length, 0);
+    state.previewOverride = 'Night ' + NIGHTS.length + '/' + NIGHTS.length + ' cleared — ' + totalThieves +
+      ' thieves across ' + NIGHTS.length + ' nights and maps, zero escapes. Enter: NG+ nightmare.';
+    logMsg(state, 'All five thieves caught. Seven nights, zero escapes — coffee time.');
   }
   return state;
 }

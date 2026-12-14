@@ -1,7 +1,7 @@
-// Ronda Jam 3 — board geometry, the four ronda classes, and three kampung nights.
-// Terrain legend: # house, W warung stall, M musholla, K kos rooms (all blocked),
-// . alley, ~ puddle (move cost 2), J laundry lines (cover), L street lamp (light),
-// P pos ronda hut tile, G gapura gate (thief escape), T tree (blocked).
+// Ronda Jam 3 — board geometry, the four ronda classes, and seven kampung nights.
+// Terrain legend: # house (blocked), . alley, ~ puddle (move cost 2),
+// J laundry lines (cover), L street lamp (light), P pos ronda hut tile,
+// G gapura gate (thief escape). Only these tiles are rendered.
 export const COLS = 15;
 export const ROWS = 9;
 export const TILE = 46;
@@ -83,7 +83,7 @@ export const NIGHTS = [
       { name: 'Thief Chicken', lootIcon: 'chicken', x: 11, y: 1, nerve: 5, move: 3, target: 0 },
       { name: 'Thief Battery', lootIcon: 'battery', x: 9, y: 5, nerve: 5, move: 3, target: 2 },
       { name: 'Thief Sandals', lootIcon: 'sandal', x: 6, y: 4, nerve: 4, move: 4, target: 1, hidden: true },
-      { name: 'Thief Gas', lootIcon: 'gas', x: 13, y: 7, nerve: 6, move: 3, target: 0 },
+      { name: 'Thief Gas', lootIcon: 'gas', x: 13, y: 6, nerve: 6, move: 3, target: 0 },
     ],
   },
   {
@@ -107,15 +107,158 @@ export const NIGHTS = [
       { x: 5, y: 8, label: 'Girls Boarding House', loot: 'laundry jeans' },
     ],
     thieves: [
-      { name: 'Thief Gas', lootIcon: 'gas', x: 10, y: 1, nerve: 6, move: 3, target: 0 },
+      { name: 'Thief Gas', lootIcon: 'gas', x: 11, y: 1, nerve: 6, move: 3, target: 0 },
       { name: 'Thief Cash', lootIcon: 'cash', x: 9, y: 5, nerve: 5, move: 4, target: 2 },
       { name: 'Thief Laundry', lootIcon: 'shirt', x: 7, y: 4, nerve: 5, move: 3, target: 2, hidden: true },
       { name: 'Thief Chicken', lootIcon: 'chicken', x: 13, y: 6, nerve: 6, move: 3, target: 0 },
     ],
   },
+  {
+    name: 'Night 4 — Gang Cempaka, Rain',
+    intro: 'Rain hammers Gang Cempaka. Five thieves tonight — one is carrying a whole fridge.',
+    modifier: 'rain',
+    event: { round: 3, type: 'dog' },
+    map: [
+      '###..####..###G',
+      '#..J....L..#...',
+      '#.##..~~...#.#.',
+      '..P...J....##..',
+      '#.##....L......',
+      '#....####..J.#.',
+      '#..~~....##....',
+      '..##..L..~~..#.',
+      '###..####..###G',
+    ],
+    starts: [[2, 3], [3, 3], [1, 3], [1, 4]],
+    targets: [
+      { x: 1, y: 0, label: 'Bu Haji House', loot: 'gas canister' },
+      { x: 7, y: 5, label: 'Mini Market', loot: 'the whole fridge' },
+      { x: 5, y: 8, label: 'Goat Pen', loot: 'prize goat' },
+    ],
+    thieves: [
+      { name: 'Thief Fridge', lootIcon: 'fridge', x: 12, y: 1, nerve: 8, move: 2, target: 1, trait: 'heavy' },
+      { name: 'Thief Shadow', lootIcon: 'shadow', x: 9, y: 3, nerve: 4, move: 4, target: 0, hidden: true, trait: 'shadow' },
+      { name: 'Thief Goat', lootIcon: 'goat', x: 13, y: 6, nerve: 5, move: 4, target: 2, trait: 'panicAt2' },
+      { name: 'Thief Phone', lootIcon: 'phone', x: 11, y: 4, nerve: 4, move: 5, target: 1, trait: 'bellDeaf' },
+      { name: 'Thief Gas', lootIcon: 'gas', x: 13, y: 1, nerve: 6, move: 3, target: 0 },
+    ],
+  },
+  {
+    name: 'Night 5 — Gang Flamboyan, Blackout',
+    intro: 'Blackout in Gang Flamboyan — every lamp is dead. Your flashlight is the only light.',
+    modifier: 'blackout',
+    event: { round: 4, type: 'wargaSlow' },
+    map: [
+      '####..###..##.G',
+      '#...J.....#....',
+      '#.##...L.##.#..',
+      '...P..~~.......',
+      '##.##..J..####.',
+      '#.....##....J..',
+      '#..L....J..##..',
+      '..##..~~...#.#.',
+      '####..###..###G',
+    ],
+    starts: [[3, 3], [4, 3], [2, 3], [5, 3]],
+    targets: [
+      { x: 1, y: 0, label: 'Village Chief House', loot: 'shop cash' },
+      { x: 12, y: 4, label: 'Mini Market', loot: 'the whole fridge' },
+      { x: 6, y: 8, label: '3 A.M. Boarding House', loot: 'laundry jeans' },
+    ],
+    thieves: [
+      { name: 'Thief Shadow', lootIcon: 'shadow', x: 9, y: 1, nerve: 4, move: 4, target: 2, hidden: true, trait: 'shadow' },
+      { name: 'Thief Phone', lootIcon: 'phone', x: 13, y: 5, nerve: 4, move: 5, target: 1, trait: 'bellDeaf' },
+      { name: 'Thief Fridge', lootIcon: 'fridge', x: 10, y: 6, nerve: 8, move: 2, target: 1, trait: 'heavy' },
+      { name: 'Thief Laundry', lootIcon: 'shirt', x: 8, y: 4, nerve: 5, move: 3, target: 2, hidden: true },
+      { name: 'Thief Cash', lootIcon: 'cash', x: 13, y: 1, nerve: 5, move: 4, target: 0 },
+    ],
+  },
+  {
+    name: 'Night 6 — Gang Kamboja, Full Moon',
+    intro: 'Full moon over Gang Kamboja. Everything is lit — including the thieves. Aim true.',
+    modifier: 'fullMoon',
+    event: { round: 4, type: 'kopi' },
+    map: [
+      '###...###...##G',
+      '#..J....L....#.',
+      '#.##....##..#..',
+      '..P..~~....J...',
+      '#..##...L..##.#',
+      '#....####......',
+      '#..L....J..##.#',
+      '...##..~~....#.',
+      '###...####..##G',
+    ],
+    starts: [[2, 3], [3, 3], [1, 3], [1, 4]],
+    targets: [
+      { x: 1, y: 0, label: 'Bu Haji House', loot: 'rooster' },
+      { x: 6, y: 5, label: 'Motorbike Workshop', loot: 'motorbike battery' },
+      { x: 6, y: 8, label: 'Goat Pen', loot: 'prize goat' },
+    ],
+    thieves: [
+      { name: 'Thief Goat', lootIcon: 'goat', x: 12, y: 1, nerve: 5, move: 4, target: 2, trait: 'panicAt2' },
+      { name: 'Thief Shadow', lootIcon: 'shadow', x: 10, y: 3, nerve: 4, move: 4, target: 0, hidden: true, trait: 'shadow' },
+      { name: 'Thief Phone', lootIcon: 'phone', x: 13, y: 5, nerve: 4, move: 5, target: 1, trait: 'bellDeaf' },
+      { name: 'Thief Chicken', lootIcon: 'chicken', x: 10, y: 6, nerve: 6, move: 3, target: 0 },
+      { name: 'Thief Battery', lootIcon: 'battery', x: 12, y: 7, nerve: 5, move: 3, target: 1 },
+    ],
+  },
+  {
+    name: 'Night 7 — Gang Kenari, Warga Awake',
+    intro: 'Last night. The whole gang is awake and watching from the pos ronda. Finish it.',
+    modifier: 'wargaAwake',
+    event: { round: 3, type: 'markAll' },
+    map: [
+      '####..####..#.G',
+      '#....J....#....',
+      '#.##..L...##.#.',
+      '..P....~~......',
+      '#.####.J..###..',
+      '#......##...J..',
+      '#..L..J....##.#',
+      '..##..~~...#...',
+      '####..###...##G',
+    ],
+    starts: [[2, 3], [3, 3], [4, 3], [1, 4]],
+    targets: [
+      { x: 1, y: 0, label: 'Bu Haji House', loot: 'gas canister' },
+      { x: 11, y: 4, label: 'Mini Market', loot: 'the whole fridge' },
+      { x: 6, y: 8, label: 'Goat Pen', loot: 'prize goat' },
+    ],
+    thieves: [
+      { name: 'Thief Fridge', lootIcon: 'fridge', x: 12, y: 1, nerve: 8, move: 2, target: 1, trait: 'heavy' },
+      { name: 'Thief Shadow', lootIcon: 'shadow', x: 9, y: 3, nerve: 4, move: 4, target: 0, hidden: true, trait: 'shadow' },
+      { name: 'Thief Goat', lootIcon: 'goat', x: 12, y: 7, nerve: 5, move: 4, target: 2, trait: 'panicAt2' },
+      { name: 'Thief Phone', lootIcon: 'phone', x: 13, y: 3, nerve: 4, move: 5, target: 1, trait: 'bellDeaf' },
+      { name: 'Thief Gas', lootIcon: 'gas', x: 11, y: 1, nerve: 6, move: 3, target: 0 },
+    ],
+  },
 ];
 
-export const BLOCKED = new Set(['#', 'W', 'M', 'K', 'T']);
+export const BLOCKED = new Set(['#']);
+
+// Night modifiers (nights 4-7): one named rule per night, applied in
+// hitPreview and refreshReveal, and announced in the intro log.
+export const MODIFIER_INFO = {
+  rain: { label: 'RAIN', text: 'Rain: every capture -10, flashlight reveal shrinks.' },
+  blackout: { label: 'BLACKOUT', text: 'Blackout: lamps are off — no lamp light, no lamp reveal.' },
+  fullMoon: { label: 'FULL MOON', text: 'Full moon: every capture +10, moonlight reveals laundry hiders.' },
+  wargaAwake: { label: 'WARGA AWAKE', text: 'Warga awake: the patrol-post aura reaches 2 tiles and reveals hiders.' },
+};
+// Scripted mid-night events (nights 4-7), fired once in beginPlayerRound.
+export const EVENT_INFO = {
+  dog: 'A kampung dog barks — every thief is revealed!',
+  wargaSlow: 'Ibu-ibu bangun! Pots and pans — every thief is slowed!',
+  kopi: 'Kopi tubruk arrives — every ronda ability cooldown resets!',
+  markAll: 'Warga flashlights sweep the gang — every thief is marked!',
+};
+// Thief traits: one condition each; no trait = the original behaviour.
+export const TRAIT_INFO = {
+  heavy: 'Heavy: too big to slow or net.',
+  shadow: 'Shadow: stays hidden anywhere until light finds him.',
+  panicAt2: 'Skittish: panics at nerve 2, not 1.',
+  bellDeaf: 'Earbuds in: cannot hear the bike bell. Move 5.',
+};
 export function terrainCost(ch) {
   if (ch === '~') return 2;
   return 1;

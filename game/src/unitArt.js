@@ -102,6 +102,37 @@ function drawLoot(ctx, lootIcon, cx, cy, s) {
     ctx.font = 'bold ' + Math.round(s) + 'px system-ui, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('Rp', 0, 0);
+  } else if (lootIcon === 'fridge') { // a whole fridge, carried off
+    ctx.fillStyle = '#e2e8f0';
+    roundRect(ctx, -s * 0.55, -s * 0.85, s * 1.1, s * 1.7, 3); ctx.fill();
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-s * 0.55, -s * 0.25); ctx.lineTo(s * 0.55, -s * 0.25); ctx.stroke();
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(s * 0.32, -s * 0.7, s * 0.12, s * 0.34);
+    ctx.fillRect(s * 0.32, -s * 0.1, s * 0.12, s * 0.4);
+  } else if (lootIcon === 'shadow') { // crescent moon mask
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.arc(0, 0, s * 0.72, Math.PI * 0.35, Math.PI * 1.65); ctx.fill();
+    ctx.fillStyle = '#1f2937';
+    ctx.beginPath(); ctx.arc(s * 0.34, -s * 0.12, s * 0.58, 0, Math.PI * 2); ctx.fill();
+  } else if (lootIcon === 'goat') { // goat head + horns
+    ctx.strokeStyle = '#d6d3d1'; ctx.lineWidth = Math.max(2, s * 0.22); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(-s * 0.42, -s * 0.42, s * 0.34, Math.PI * 0.9, Math.PI * 2.1); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s * 0.42, -s * 0.42, s * 0.34, Math.PI * 0.9, Math.PI * 2.1); ctx.stroke();
+    ctx.fillStyle = '#f5f5f4';
+    ctx.beginPath(); ctx.ellipse(0, s * 0.12, s * 0.46, s * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#111827';
+    ctx.beginPath(); ctx.arc(-s * 0.18, -s * 0.05, s * 0.09, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(s * 0.18, -s * 0.05, s * 0.09, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#a8a29e';
+    ctx.beginPath(); ctx.moveTo(-s * 0.16, s * 0.62); ctx.lineTo(s * 0.16, s * 0.62); ctx.lineTo(0, s * 0.95); ctx.closePath(); ctx.fill();
+  } else if (lootIcon === 'phone') { // glowing phone, earbuds in
+    ctx.fillStyle = '#111827';
+    roundRect(ctx, -s * 0.42, -s * 0.8, s * 0.84, s * 1.6, s * 0.16); ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    roundRect(ctx, -s * 0.32, -s * 0.62, s * 0.64, s * 1.14, 2); ctx.fill();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath(); ctx.arc(0, s * 0.66, s * 0.1, 0, Math.PI * 2); ctx.fill();
   } else { // sandal
     ctx.fillStyle = '#f97316';
     ctx.beginPath(); ctx.ellipse(0, 0, s * 0.42, s * 0.78, 0.3, 0, Math.PI * 2); ctx.fill();
