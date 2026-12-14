@@ -8,7 +8,7 @@ export const SCALE = {
   nights: NIGHTS.length,
   thieves: NIGHTS.reduce((a, n) => a + n.thieves.length, 0),
   types: new Set(NIGHTS.flatMap((n) => n.thieves.map((t) => t.name))).size,
-  modifiers: 6 + Object.keys(MODIFIER_INFO).length, // base hit reasons + trust + night modifiers
+  modifiers: 7 + Object.keys(MODIFIER_INFO).length, // base hit reasons + cornered + trust + night modifiers
   events: Object.keys(EVENT_INFO).length,
   endings: 3,
   seeded: SEEDED_GANGS,

@@ -106,7 +106,7 @@ function previewText(state, sel, view) {
   }
   if (hoverThief && sel && !sel.acted && inCaptureRange(sel, hoverThief)) {
     const p = hitPreview(state, sel, hoverThief, state.mode === 'ability' && sel.id === 'hansip' ? 'net' : 'basic');
-    return sel.attackName + ' → ' + hoverThief.name + ': ' + p.chance + '% hit · nerve -' + p.power +
+    return sel.attackName + ' → ' + hoverThief.name + ': ' + p.chance + '% hit · nerve -' + p.power + (hoverThief.nerve <= p.power ? ' · LETHAL' : '') +
       ' (nerve ' + hoverThief.nerve + '/' + hoverThief.maxNerve + ') · ' + p.reasons.slice(1).join(', ') +
       (p.reasons.length > 1 ? '' : 'clean shot') + '. Click to capture!';
   }

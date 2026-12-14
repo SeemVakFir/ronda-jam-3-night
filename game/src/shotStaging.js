@@ -28,6 +28,7 @@ const SHORT = {
   'warga trust +5': 'TRUST +5',
   'warga asleep -5': 'ASLEEP -5',
   'flanked by ronda +10': 'FLANK +10',
+  'cornered in the gang +10': 'CORNERED +10',
 };
 const shortReasons = (p) => p.reasons.slice(1).map((r) => SHORT[r] || r).join(' · ');
 
@@ -61,7 +62,7 @@ export function stageShot(game, shot) {
     const p = hitPreview(state, hansip, gas);
     state.callout = {
       x: gas.x, y: gas.y, color: '#4ade80',
-      title: p.chance + '% · NERVE -' + p.power + (gas.nerve <= p.power ? ' · CAPTURE!' : ''),
+      title: p.chance + '% · NERVE -' + p.power + (gas.nerve <= p.power ? ' · LETHAL CAPTURE!' : ''),
       sub: shortReasons(p),
     };
     logMsg(state, 'Rain in Gang Cempaka — Fridge is looting, Goat is panicking!');
@@ -148,7 +149,7 @@ export function stageShot(game, shot) {
     const p = hitPreview(seeded, hansip, gas);
     seeded.callout = {
       x: gas.x, y: gas.y, color: '#4ade80',
-      title: 'COMBO x2 · ' + p.chance + '% CAPTURE!',
+      title: 'COMBO x2 · LETHAL ' + p.chance + '%!',
       sub: shortReasons(p) + ' · TRUST ' + seeded.trust,
     };
     seeded.previewOverride = 'SEEDED GANG #247/365 — same seed, same gang. 6/12 perks drafted, ' +

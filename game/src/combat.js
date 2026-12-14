@@ -1,6 +1,6 @@
 // Capture combat for Ronda Jam 3: hit previews with named modifiers (so a miss
 // always explains itself), basic attacks, and the four ronda abilities.
-import { manhattan, terrainAt, coneTiles, tilesInRadius } from './pathfinding.js';
+import { manhattan, terrainAt, coneTiles, tilesInRadius, isBlocked } from './pathfinding.js';
 import { logMsg, addFloater, refreshReveal, lampTiles, postTiles, thiefUnits, rondaUnits } from './state.js';
 import { playSound } from './audioSynth.js';
 
@@ -28,6 +28,9 @@ export function hitPreview(state, attacker, target, kind = 'basic') {
       rondaUnits(state).some((u) => u !== attacker && manhattan(u, target) <= 1)) {
     chance += 10; reasons.push('flanked by ronda +10');
   }
+  const walls = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    .filter(([dx, dy]) => isBlocked(state, target.x + dx, target.y + dy)).length;
+  if (walls >= 2) { chance += 10; reasons.push('cornered in the gang +10'); }
   if ((state.trust ?? 50) >= 75) { chance += 5; reasons.push('warga trust +5'); }
   else if ((state.trust ?? 50) <= 25) { chance -= 5; reasons.push('warga asleep -5'); }
   chance = Math.max(30, Math.min(98, chance));
