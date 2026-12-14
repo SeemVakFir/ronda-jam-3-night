@@ -1,0 +1,139 @@
+// Capture combat for Ronda Jam 3: hit previews with named modifiers (so a miss
+// always explains itself), basic attacks, and the four ronda abilities.
+import { manhattan, terrainAt, coneTiles, tilesInRadius } from './pathfinding.js';
+import { logMsg, addFloater, refreshReveal, lampTiles, thiefUnits } from './state.js';
+import { playSound } from './audioSynth.js';
+
+// Why a shot might miss, in plain words, before you commit to it.
+export function hitPreview(state, attacker, target, kind = 'basic') {
+  const reasons = [];
+  let chance = kind === 'net' ? 85 : attacker.hit;
+  reasons.push(attacker.attackName + ' base ' + chance + '%');
+  if (target.marked) { chance += 15; reasons.push('marked by flashlight +15'); }
+  if (terrainAt(state, target.x, target.y) === 'J') { chance -= 25; reasons.push('laundry cover -25'); }
+  if (lampTiles(state).some((l) => manhattan(l, target) <= 2)) { chance += 10; reasons.push('lamp light +10'); }
+  if (terrainAt(state, attacker.x, attacker.y) === 'P') { chance += 10; reasons.push('patrol-post aura +10'); }
+  if (target.hasLoot) { chance += 10; reasons.push('carrying loot +10'); }
+  chance = Math.max(30, Math.min(98, chance));
+  const power = kind === 'net' ? 2 : attacker.power;
+  return { chance, power, reasons };
+}
+
+export function inCaptureRange(attacker, target) {
+  return manhattan(attacker, target) <= attacker.range;
+}
+
+function damageThief(game, thief, amount, sourceLabel) {
+  const state = game.state;
+  thief.nerve -= amount;
+  addFloater(state, thief.x, thief.y, 'NERVE -' + amount, '#fca5a5');
+  if (thief.nerve <= 0 && thief.alive) {
+    thief.alive = false;
+    state.captured += 1;
+    game.score += 300 + (thief.hasLoot ? 150 : 0);
+    addFloater(state, thief.x, thief.y - 0.6, 'CAUGHT!', '#4ade80');
+    logMsg(state, thief.name + ' CAUGHT by ' + sourceLabel + (thief.hasLoot ? ' — loot recovered!' : '!'));
+    playSound(game, 'capture');
+  } else if (thief.nerve <= 1 && thief.phase === 'toTarget') {
+    thief.phase = 'flee';
+    logMsg(state, thief.name + ' panics and runs for the gapura!');
+  }
+}
+
+export function basicAttack(game, attacker, target) {
+  const state = game.state;
+  const preview = hitPreview(state, attacker, target);
+  attacker.face = { x: Math.sign(target.x - attacker.x) || attacker.face.x, y: Math.sign(target.y - attacker.y) };
+  const roll = Math.random() * 100;
+  if (roll <= preview.chance) {
+    logMsg(state, attacker.name + ': ' + attacker.attackName + ' hits ' + target.name + ' (' + preview.chance + '%).');
+    playSound(game, attacker.id === 'senter' ? 'torch' : 'hit');
+    if (attacker.id === 'senter') target.marked = true;
+    damageThief(game, target, preview.power, attacker.name);
+  } else {
+    addFloater(state, target.x, target.y, 'MISS!', '#e2e8f0');
+    const cover = terrainAt(state, target.x, target.y) === 'J' ? ' — laundry lines hid him!' : ' — he ducked into the dark!';
+    logMsg(state, attacker.name + ' misses ' + target.name + cover);
+    playSound(game, 'miss');
+  }
+  attacker.acted = true;
+  refreshReveal(state);
+}
+
+// Abilities return true when they consumed the unit's action.
+export function useAbility(game, unit, clickTile) {
+  const state = game.state;
+  if (unit.cooldown > 0 || unit.acted) return false;
+  if (unit.id === 'rt') {
+    // Kentongan alarm: sound carries through houses, wakes the warga.
+    const ring = tilesInRadius(state, unit, 3);
+    state.effects.push({ type: 'alarm', x: unit.x, y: unit.y, r: 3, t: 0 });
+    state.shake = 6;
+    playSound(game, 'kentongan');
+    let hitCount = 0;
+    for (const thief of thiefUnits(state)) {
+      if (manhattan(unit, thief) <= 3) {
+        thief.revealed = true; thief.hidden = false; thief.slow = 2; hitCount++;
+        damageThief(game, thief, 1, 'kentongan + neighbours');
+      }
+    }
+    logMsg(state, 'TOK TOK TOK! Kentongan alarm — ' + hitCount + ' thief slowed, neighbours awake!');
+    addFloater(state, unit.x, unit.y - 0.7, 'TOK TOK TOK!', '#fbbf24');
+    unit.cooldown = 3; unit.acted = true;
+    refreshReveal(state);
+    return true;
+  }
+  if (unit.id === 'senter') {
+    if (!clickTile) return false;
+    const dir = { x: clickTile.x - unit.x, y: clickTile.y - unit.y };
+    if (dir.x === 0 && dir.y === 0) return false;
+    unit.face = { x: Math.sign(dir.x), y: Math.sign(dir.y) };
+    const cone = coneTiles(state, unit, dir, 4);
+    state.effects.push({ type: 'cone', x: unit.x, y: unit.y, dir, r: 4, t: 0 });
+    playSound(game, 'torch');
+    let found = 0;
+    for (const thief of thiefUnits(state)) {
+      if (cone.some((t) => t.x === thief.x && t.y === thief.y)) {
+        thief.revealed = true; thief.hidden = false; thief.marked = true; found++;
+        addFloater(state, thief.x, thief.y, 'MARKED!', '#fde047');
+      }
+    }
+    logMsg(state, 'Bu Sari sweeps the flashlight — ' + found + ' thief revealed + marked.');
+    unit.cooldown = 3; unit.acted = true;
+    refreshReveal(state);
+    return true;
+  }
+  if (unit.id === 'sepeda') {
+    state.effects.push({ type: 'alarm', x: unit.x, y: unit.y, r: 4, t: 0, bell: true });
+    playSound(game, 'bell');
+    let baited = 0;
+    for (const thief of thiefUnits(state)) {
+      if (manhattan(unit, thief) <= 4 && thief.phase !== 'flee') {
+        thief.distractedTo = { x: unit.x, y: unit.y }; baited++;
+      }
+    }
+    logMsg(state, 'KRING KRING! ' + baited + ' thief turns toward the bike bell.');
+    addFloater(state, unit.x, unit.y - 0.7, 'KRING KRING!', '#7dd3fc');
+    unit.cooldown = 3; unit.acted = true;
+    return true;
+  }
+  if (unit.id === 'hansip') {
+    if (!clickTile) return false;
+    const target = thiefUnits(state).find((t) => t.x === clickTile.x && t.y === clickTile.y);
+    if (!target || manhattan(unit, target) > 2 || !target.revealed) return false;
+    const preview = hitPreview(state, unit, target, 'net');
+    playSound(game, 'net');
+    if (Math.random() * 100 <= preview.chance) {
+      target.immobilized = 1;
+      logMsg(state, 'Sarung Net wraps ' + target.name + ' — he cannot move!');
+      damageThief(game, target, 2, 'Pak Hansip');
+    } else {
+      addFloater(state, target.x, target.y, 'MISS!', '#e2e8f0');
+      logMsg(state, 'Sarung Net misses ' + target.name + ' (' + preview.chance + '%).');
+    }
+    unit.cooldown = 3; unit.acted = true;
+    refreshReveal(state);
+    return true;
+  }
+  return false;
+}
